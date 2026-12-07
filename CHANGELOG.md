@@ -7,6 +7,8 @@ notes on each release — do not edit by hand.
 
 ## Unreleased
 
+## v1.0.13 — 2026-12-07
+
 ## v1.0.12 — 2026-10-08
 
 ## v1.0.11 — 2026-09-01
