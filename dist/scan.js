@@ -1,102 +1,9 @@
 #!/usr/bin/env node
 // @bun
-import { createRequire } from "node:module";
-var __create = Object.create;
-var __getProtoOf = Object.getPrototypeOf;
-var __defProp = Object.defineProperty;
-var __getOwnPropNames = Object.getOwnPropertyNames;
-var __hasOwnProp = Object.prototype.hasOwnProperty;
-function __accessProp(key) {
-  return this[key];
-}
-var __toESMCache_node;
-var __toESMCache_esm;
-var __toESM = (mod, isNodeMode, target) => {
-  var canCache = mod != null && typeof mod === "object";
-  if (canCache) {
-    var cache = isNodeMode ? __toESMCache_node ??= new WeakMap : __toESMCache_esm ??= new WeakMap;
-    var cached = cache.get(mod);
-    if (cached)
-      return cached;
-  }
-  target = mod != null ? __create(__getProtoOf(mod)) : {};
-  const to = isNodeMode || !mod || !mod.__esModule ? __defProp(target, "default", { value: mod, enumerable: true }) : target;
-  for (let key of __getOwnPropNames(mod))
-    if (!__hasOwnProp.call(to, key))
-      __defProp(to, key, {
-        get: __accessProp.bind(mod, key),
-        enumerable: true
-      });
-  if (canCache)
-    cache.set(mod, to);
-  return to;
-};
-var __commonJS = (cb, mod) => () => (mod || cb((mod = { exports: {} }).exports, mod), mod.exports);
-var __require = /* @__PURE__ */ createRequire(import.meta.url);
-
-// node_modules/sisteransi/src/index.js
-var require_src = __commonJS((exports, module) => {
-  var ESC2 = "\x1B";
-  var CSI2 = `${ESC2}[`;
-  var beep = "\x07";
-  var cursor = {
-    to(x, y) {
-      if (!y)
-        return `${CSI2}${x + 1}G`;
-      return `${CSI2}${y + 1};${x + 1}H`;
-    },
-    move(x, y) {
-      let ret = "";
-      if (x < 0)
-        ret += `${CSI2}${-x}D`;
-      else if (x > 0)
-        ret += `${CSI2}${x}C`;
-      if (y < 0)
-        ret += `${CSI2}${-y}A`;
-      else if (y > 0)
-        ret += `${CSI2}${y}B`;
-      return ret;
-    },
-    up: (count = 1) => `${CSI2}${count}A`,
-    down: (count = 1) => `${CSI2}${count}B`,
-    forward: (count = 1) => `${CSI2}${count}C`,
-    backward: (count = 1) => `${CSI2}${count}D`,
-    nextLine: (count = 1) => `${CSI2}E`.repeat(count),
-    prevLine: (count = 1) => `${CSI2}F`.repeat(count),
-    left: `${CSI2}G`,
-    hide: `${CSI2}?25l`,
-    show: `${CSI2}?25h`,
-    save: `${ESC2}7`,
-    restore: `${ESC2}8`
-  };
-  var scroll = {
-    up: (count = 1) => `${CSI2}S`.repeat(count),
-    down: (count = 1) => `${CSI2}T`.repeat(count)
-  };
-  var erase = {
-    screen: `${CSI2}2J`,
-    up: (count = 1) => `${CSI2}1J`.repeat(count),
-    down: (count = 1) => `${CSI2}J`.repeat(count),
-    line: `${CSI2}2K`,
-    lineEnd: `${CSI2}K`,
-    lineStart: `${CSI2}1K`,
-    lines(count) {
-      let clear = "";
-      for (let i = 0;i < count; i++)
-        clear += this.line + (i < count - 1 ? cursor.up() : "");
-      if (count)
-        clear += cursor.left;
-      return clear;
-    }
-  };
-  module.exports = { cursor, scroll, erase, beep };
-});
 
 // node_modules/@clack/core/dist/index.mjs
-import { styleText } from "node:util";
 import { stdout, stdin } from "node:process";
-import * as l from "node:readline";
-import l__default from "node:readline";
+import * as f$1 from "node:readline";
 
 // node_modules/fast-string-truncated-width/dist/utils.js
 var getCodePointsLength = (() => {
@@ -236,7 +143,9 @@ var ANSI_CSI = "[";
 var ANSI_OSC = "]";
 var ANSI_SGR_TERMINATOR = "m";
 var ANSI_ESCAPE_LINK = `${ANSI_OSC}8;;`;
-var GROUP_REGEX = new RegExp(`(?:\\${ANSI_CSI}(?<code>\\d+)m|\\${ANSI_ESCAPE_LINK}(?<uri>.*)${ANSI_ESCAPE_BELL})`, "y");
+var GROUP_REGEX = new RegExp(`(?:\\${ANSI_CSI}(?<code>\\d+)m|\\${ANSI_ESCAPE_LINK}(?<uri>[^${ANSI_ESCAPE_BELL}]*)${ANSI_ESCAPE_BELL})`, "y");
+var ESC_REGEX = new RegExp(`[${ESC}${CSI}
+]`, "g");
 var getClosingCode = (openingCode) => {
   if (openingCode >= 30 && openingCode <= 37)
     return 39;
@@ -264,8 +173,11 @@ var getClosingCode = (openingCode) => {
 };
 var wrapAnsiCode = (code) => `${ESC}${ANSI_CSI}${code}${ANSI_SGR_TERMINATOR}`;
 var wrapAnsiHyperlink = (url) => `${ESC}${ANSI_ESCAPE_LINK}${url}${ANSI_ESCAPE_BELL}`;
+var hasSegmenter = typeof Intl !== "undefined" && typeof Intl.Segmenter === "function";
+var segmenter = hasSegmenter ? new Intl.Segmenter : undefined;
+var NON_ASCII_REGEX = /\P{ASCII}/u;
 var wrapWord = (rows, word, columns) => {
-  const characters = word[Symbol.iterator]();
+  const characters = (segmenter && NON_ASCII_REGEX.test(word) ? Array.from(segmenter.segment(word), (segment) => segment.segment) : word)[Symbol.iterator]();
   let isInsideEscape = false;
   let isInsideLinkEscape = false;
   let lastRow = rows.at(-1);
@@ -292,7 +204,7 @@ var wrapWord = (rows, word, columns) => {
           isInsideEscape = false;
           isInsideLinkEscape = false;
         }
-      } else if (character === ANSI_SGR_TERMINATOR) {
+      } else if (character[0] === ANSI_SGR_TERMINATOR) {
         isInsideEscape = false;
       }
     } else {
@@ -311,7 +223,15 @@ var wrapWord = (rows, word, columns) => {
     rows[rows.length - 2] += rows.pop();
   }
 };
+var NON_PRINTABLE_ASCII_REGEX = /[^\x20-\x7E]/;
 var stringVisibleTrimSpacesRight = (string) => {
+  if (!NON_PRINTABLE_ASCII_REGEX.test(string)) {
+    let end = string.length;
+    while (end && string.charCodeAt(end - 1) === 32) {
+      end--;
+    }
+    return end === string.length ? string : string.slice(0, end);
+  }
   const words = string.split(" ");
   let last = words.length;
   while (last) {
@@ -389,47 +309,72 @@ var exec = (string, columns, options = {}) => {
   }
   const preString = rows.join(`
 `);
-  let inSurrogate = false;
-  for (let i = 0;i < preString.length; i++) {
-    const character = preString[i];
-    returnValue += character;
-    if (!inSurrogate) {
-      inSurrogate = character >= "\uD800" && character <= "\uDBFF";
-      if (inSurrogate) {
-        continue;
-      }
-    } else {
-      inSurrogate = false;
+  const length = preString.length;
+  const close = () => {
+    if (escapeUrl) {
+      returnValue += wrapAnsiHyperlink("");
     }
-    if (character === ESC || character === CSI) {
-      GROUP_REGEX.lastIndex = i + 1;
-      const groupsResult = GROUP_REGEX.exec(preString);
-      const groups = groupsResult?.groups;
+    const closingCode = escapeCode ? getClosingCode(escapeCode) : undefined;
+    if (escapeCode && closingCode) {
+      returnValue += wrapAnsiCode(closingCode);
+    }
+  };
+  const reopen = () => {
+    if (escapeCode && getClosingCode(escapeCode)) {
+      returnValue += wrapAnsiCode(escapeCode);
+    }
+    if (escapeUrl) {
+      returnValue += wrapAnsiHyperlink(escapeUrl);
+    }
+  };
+  let i = 0;
+  while (i < length) {
+    ESC_REGEX.lastIndex = i;
+    const special = ESC_REGEX.exec(preString);
+    if (special === null) {
+      returnValue += preString.slice(i);
+      break;
+    }
+    const index = special.index;
+    if (index > i) {
+      returnValue += preString.slice(i, index);
+      if (preString[index] === `
+`) {
+        close();
+      }
+    }
+    const character = preString[index];
+    returnValue += character;
+    if (character === `
+`) {
+      if (preString[index + 1] === `
+`) {
+        close();
+      } else {
+        reopen();
+      }
+      i = index + 1;
+      continue;
+    }
+    let end = index;
+    GROUP_REGEX.lastIndex = index + 1;
+    const groupsResult = GROUP_REGEX.exec(preString);
+    if (groupsResult) {
+      const groups = groupsResult.groups;
       if (groups?.code !== undefined) {
         const code = Number.parseFloat(groups.code);
         escapeCode = code === END_CODE ? undefined : code;
       } else if (groups?.uri !== undefined) {
         escapeUrl = groups.uri.length === 0 ? undefined : groups.uri;
       }
+      returnValue += groupsResult[0];
+      end += groupsResult[0].length;
     }
-    if (preString[i + 1] === `
+    if (preString[end + 1] === `
 `) {
-      if (escapeUrl) {
-        returnValue += wrapAnsiHyperlink("");
-      }
-      const closingCode = escapeCode ? getClosingCode(escapeCode) : undefined;
-      if (escapeCode && closingCode) {
-        returnValue += wrapAnsiCode(closingCode);
-      }
-    } else if (character === `
-`) {
-      if (escapeCode && getClosingCode(escapeCode)) {
-        returnValue += wrapAnsiCode(escapeCode);
-      }
-      if (escapeUrl) {
-        returnValue += wrapAnsiHyperlink(escapeUrl);
-      }
+      close();
     }
+    i = end + 1;
   }
   return returnValue;
 };
@@ -439,34 +384,61 @@ function wrapAnsi(string, columns, options) {
 `);
 }
 
-// node_modules/@clack/core/dist/index.mjs
-var import_sisteransi = __toESM(require_src(), 1);
-import { ReadStream } from "node:tty";
-function findCursor(s, o, l2) {
-  if (!l2.some((r) => !r.disabled))
-    return s;
-  const t = s + o, n = Math.max(l2.length - 1, 0), e = t < 0 ? n : t > n ? 0 : t;
-  return l2[e]?.disabled ? findCursor(e, o < 0 ? -1 : 1, l2) : e;
-}
-function findTextCursor(s, o, l2, i) {
-  const t = i.split(`
-`);
-  let n = 0, e = s;
-  for (const r of t) {
-    if (e <= r.length)
-      break;
-    e -= r.length + 1, n++;
+// node_modules/sisteransi/dist/index.js
+var ESC2 = "\x1B";
+var CSI2 = `${ESC2}[`;
+var cursor = {
+  to(x, y) {
+    if (y === undefined)
+      return `${CSI2}${x + 1}G`;
+    return `${CSI2}${y + 1};${x + 1}H`;
+  },
+  move(x, y) {
+    let ret = "";
+    if (x < 0)
+      ret += `${CSI2}${-x}D`;
+    else if (x > 0)
+      ret += `${CSI2}${x}C`;
+    if (y < 0)
+      ret += `${CSI2}${-y}A`;
+    else if (y > 0)
+      ret += `${CSI2}${y}B`;
+    return ret;
+  },
+  up: (count = 1) => count === 0 ? "" : `${CSI2}${count}A`,
+  down: (count = 1) => count === 0 ? "" : `${CSI2}${count}B`,
+  forward: (count = 1) => count === 0 ? "" : `${CSI2}${count}C`,
+  backward: (count = 1) => count === 0 ? "" : `${CSI2}${count}D`,
+  nextLine: (count = 1) => `${CSI2}E`.repeat(count),
+  prevLine: (count = 1) => `${CSI2}F`.repeat(count),
+  left: `${CSI2}G`,
+  hide: `${CSI2}?25l`,
+  show: `${CSI2}?25h`,
+  save: `${ESC2}7`,
+  restore: `${ESC2}8`
+};
+var erase = {
+  screen: `${CSI2}2J`,
+  up: (count = 1) => `${CSI2}1J`.repeat(count),
+  down: (count = 1) => `${CSI2}J`.repeat(count),
+  line: `${CSI2}2K`,
+  lineEnd: `${CSI2}K`,
+  lineStart: `${CSI2}1K`,
+  lines(count) {
+    let clear = "";
+    for (let i = 0;i < count; i++)
+      clear += this.line + (i < count - 1 ? cursor.up() : "");
+    if (count)
+      clear += cursor.left;
+    return clear;
   }
-  for (n = Math.max(0, Math.min(t.length - 1, n + l2)), e = Math.min(e, t[n].length) + o;e < 0 && n > 0; )
-    n--, e += t[n].length + 1;
-  for (;e > t[n].length && n < t.length - 1; )
-    e -= t[n].length + 1, n++;
-  e = Math.max(0, Math.min(t[n].length, e));
-  let h = 0;
-  for (let r = 0;r < n; r++)
-    h += t[r].length + 1;
-  return h + e;
-}
+};
+var clear = {
+  screen: `${ESC2}c`
+};
+
+// node_modules/@clack/core/dist/index.mjs
+import { ReadStream } from "node:tty";
 var a$1 = ["up", "down", "left", "right", "space", "enter", "cancel"];
 var t = [
   "January",
@@ -525,662 +497,45 @@ function isActionKey(n, e) {
       return true;
   return false;
 }
-function diffLines(i, s) {
-  if (i === s)
-    return;
-  const e = i.split(`
-`), t2 = s.split(`
-`), r = Math.max(e.length, t2.length), f = [];
-  for (let n = 0;n < r; n++)
-    e[n] !== t2[n] && f.push(n);
-  return {
-    lines: f,
-    numLinesBefore: e.length,
-    numLinesAfter: t2.length,
-    numLines: r
-  };
-}
 var R = globalThis.process.platform.startsWith("win");
 var CANCEL_SYMBOL = Symbol("clack:cancel");
-function setRawMode(e, r) {
-  const o = e;
-  o.isTTY && o.setRawMode(r);
-}
 function block({
   input: e = stdin,
   output: r = stdout,
   overwrite: o = true,
   hideCursor: n = true
 } = {}) {
-  const s = l.createInterface({
+  const s = f$1.createInterface({
     input: e,
     output: r,
     prompt: "",
     tabSize: 1
   });
-  l.emitKeypressEvents(e, s), e instanceof ReadStream && e.isTTY && e.setRawMode(true);
-  const t2 = (f, { name: a, sequence: w }) => {
-    const c = String(f);
-    if (isActionKey([c, a, w], "cancel")) {
-      n && r.write(import_sisteransi.cursor.show), process.exit(0);
+  f$1.emitKeypressEvents(e, s), e instanceof ReadStream && e.isTTY && e.setRawMode(true);
+  const t = (l, { name: i, sequence: p }) => {
+    const w = String(l);
+    if (isActionKey([w, i, p], "cancel")) {
+      n && r.write(cursor.show), process.exit(0);
       return;
     }
     if (!o)
       return;
-    const i = a === "return" ? 0 : -1, m = a === "return" ? -1 : 0;
-    l.moveCursor(r, i, m, () => {
-      l.clearLine(r, 1, () => {
-        e.once("keypress", t2);
+    const c = i === "return" ? 0 : -1, a = i === "return" ? -1 : 0;
+    f$1.moveCursor(r, c, a, () => {
+      f$1.clearLine(r, 1, () => {
+        e.once("keypress", t);
       });
     });
   };
-  return n && r.write(import_sisteransi.cursor.hide), e.once("keypress", t2), () => {
-    e.off("keypress", t2), n && r.write(import_sisteransi.cursor.show), e instanceof ReadStream && e.isTTY && !R && e.setRawMode(false), s.terminal = false, s.close();
+  return n && r.write(cursor.hide), e.once("keypress", t), () => {
+    e.off("keypress", t), n && r.write(cursor.show), e instanceof ReadStream && e.isTTY && !R && e.setRawMode(false), s.terminal = false, s.close();
   };
 }
 var getColumns = (e) => ("columns" in e) && typeof e.columns == "number" ? e.columns : 80;
-var getRows = (e) => ("rows" in e) && typeof e.rows == "number" ? e.rows : 20;
-function runValidation(e, a) {
-  if ("~standard" in e) {
-    const n = e["~standard"].validate(a);
-    return n instanceof Promise ? n.then((r) => r.issues?.at(0)?.message) : n.issues?.at(0)?.message;
-  }
-  return e(a);
-}
-
-class y {
-  input;
-  output;
-  _abortSignal;
-  rl;
-  opts;
-  _render;
-  _track = false;
-  _prevFrame = "";
-  _subscribers = /* @__PURE__ */ new Map;
-  _cursor = 0;
-  state = "initial";
-  error = "";
-  value;
-  userInput = "";
-  get accessible() {
-    return isAccessible(this.opts.accessible);
-  }
-  constructor(t2, e = true) {
-    const { input: i = stdin, output: s = stdout, render: r, signal: n, ...o } = t2;
-    this.opts = o, this.onKeypress = this.onKeypress.bind(this), this.close = this.close.bind(this), this.render = this.render.bind(this), this._render = r.bind(this), this._track = e, this._abortSignal = n, this.input = i, this.output = s;
-  }
-  unsubscribe() {
-    this._subscribers.clear();
-  }
-  setSubscriber(t2, e) {
-    const i = this._subscribers.get(t2) ?? [];
-    i.push(e), this._subscribers.set(t2, i);
-  }
-  on(t2, e) {
-    this.setSubscriber(t2, { cb: e });
-  }
-  once(t2, e) {
-    this.setSubscriber(t2, { cb: e, once: true });
-  }
-  emit(t2, ...e) {
-    const i = this._subscribers.get(t2) ?? [], s = [];
-    for (const r of i)
-      r.cb(...e), r.once && s.push(() => i.splice(i.indexOf(r), 1));
-    for (const r of s)
-      r();
-  }
-  prompt() {
-    return new Promise((t2) => {
-      if (this._abortSignal) {
-        if (this._abortSignal.aborted)
-          return this.state = "cancel", this.close(), t2(CANCEL_SYMBOL);
-        this._abortSignal.addEventListener("abort", () => {
-          this.state = "cancel", this.close();
-        }, { once: true });
-      }
-      this.rl = l__default.createInterface({
-        input: this.input,
-        tabSize: 2,
-        prompt: "",
-        escapeCodeTimeout: 50,
-        terminal: true
-      }), this.rl.prompt(), this.opts.initialUserInput !== undefined && this._setUserInput(this.opts.initialUserInput, true), this.input.on("keypress", this.onKeypress), setRawMode(this.input, true), this.output.on("resize", this.render), this.render(), this.once("submit", () => {
-        this.output.write(import_sisteransi.cursor.show), this.output.off("resize", this.render), setRawMode(this.input, false), t2(this.value);
-      }), this.once("cancel", () => {
-        this.output.write(import_sisteransi.cursor.show), this.output.off("resize", this.render), setRawMode(this.input, false), t2(CANCEL_SYMBOL);
-      });
-    });
-  }
-  _isActionKey(t2, e) {
-    return t2 === "\t";
-  }
-  _shouldSubmit(t2, e) {
-    return true;
-  }
-  _setValue(t2) {
-    this.value = t2, this.emit("value", this.value);
-  }
-  _setUserInput(t2, e) {
-    this.userInput = t2 ?? "", this.emit("userInput", this.userInput), e && this._track && this.rl && (this.rl.write(this.userInput), this._cursor = this.rl.cursor);
-  }
-  _clearUserInput() {
-    this.rl?.write(null, { ctrl: true, name: "u" }), this._setUserInput("");
-  }
-  async onKeypress(t2, e) {
-    if (this.state !== "validating") {
-      if (this._track && e.name !== "return" && (e.name && this._isActionKey(t2, e) && this.rl?.write(null, { ctrl: true, name: "h" }), this._cursor = this.rl?.cursor ?? 0, this._setUserInput(this.rl?.line)), this.state === "error" && (this.state = "active"), e?.name && (!this._track && settings.aliases.has(e.name) && this.emit("cursor", settings.aliases.get(e.name)), settings.actions.has(e.name) && this.emit("cursor", e.name)), t2 && (t2.toLowerCase() === "y" || t2.toLowerCase() === "n") && this.emit("confirm", t2.toLowerCase() === "y"), this.emit("key", t2, e), e?.name === "return" && this._shouldSubmit(t2, e)) {
-        if (this.opts.validate) {
-          const i = runValidation(this.opts.validate, this.value);
-          let s;
-          i instanceof Promise ? (this.state = "validating", this.render(), s = await i) : s = i, s && (this.error = s instanceof Error ? s.message : s, this.state = "error", this.rl?.write(this.userInput));
-        }
-        this.state !== "error" && (this.state = "submit");
-      }
-      isActionKey([t2, e?.name, e?.sequence], "cancel") && (this.state = "cancel"), (this.state === "submit" || this.state === "cancel") && this.emit("finalize"), this.render(), (this.state === "submit" || this.state === "cancel") && this.close();
-    }
-  }
-  close() {
-    this.input.unpipe(), this.input.removeListener("keypress", this.onKeypress), this.output.write(`
-`), setRawMode(this.input, false), this.rl?.close(), this.rl = undefined, this.emit(`${this.state}`, this.value), this.unsubscribe();
-  }
-  restoreCursor() {
-    const t2 = wrapAnsi(this._prevFrame, process.stdout.columns, { hard: true, trim: false }).split(`
-`).length - 1;
-    this.output.write(import_sisteransi.cursor.move(-999, t2 * -1));
-  }
-  render() {
-    const t2 = wrapAnsi(this._render(this) ?? "", process.stdout.columns, {
-      hard: true,
-      trim: false
-    });
-    if (t2 !== this._prevFrame) {
-      if (this.state === "initial")
-        this.output.write(import_sisteransi.cursor.hide);
-      else {
-        const e = diffLines(this._prevFrame, t2), i = getRows(this.output);
-        if (this.restoreCursor(), e) {
-          const s = Math.max(0, e.numLinesAfter - i), r = Math.max(0, e.numLinesBefore - i);
-          let n = e.lines.find((o) => o >= s);
-          if (n === undefined) {
-            this._prevFrame = t2;
-            return;
-          }
-          if (e.lines.length === 1) {
-            this.output.write(import_sisteransi.cursor.move(0, n - r)), this.output.write(import_sisteransi.erase.lines(1));
-            const o = t2.split(`
-`);
-            this.output.write(o[n]), this._prevFrame = t2, this.output.write(import_sisteransi.cursor.move(0, o.length - n - 1));
-            return;
-          } else if (e.lines.length > 1) {
-            if (s < r)
-              n = s;
-            else {
-              const h = n - r;
-              h > 0 && this.output.write(import_sisteransi.cursor.move(0, h));
-            }
-            this.output.write(import_sisteransi.erase.down());
-            const f = t2.split(`
-`).slice(n);
-            this.output.write(f.join(`
-`)), this._prevFrame = t2;
-            return;
-          }
-        }
-        this.output.write(import_sisteransi.erase.down());
-      }
-      this.output.write(t2), this.state === "initial" && (this.state = "active"), this._prevFrame = t2;
-    }
-  }
-}
-function p$1(l2, e) {
-  if (l2 === undefined || e.length === 0)
-    return 0;
-  const i = e.findIndex((s) => s.value === l2);
-  return i !== -1 ? i : 0;
-}
-function m(l2, e) {
-  return (e.label ?? String(e.value)).toLowerCase().includes(l2.toLowerCase());
-}
-function g(l2, e) {
-  if (e)
-    return l2 ? e : e[0];
-}
-var T$1 = class T extends y {
-  filteredOptions;
-  multiple;
-  isNavigating = false;
-  selectedValues = [];
-  focusedValue;
-  #e = 0;
-  #s = "";
-  #t;
-  #i;
-  #n;
-  #l;
-  get cursor() {
-    return this.#e;
-  }
-  get userInputWithCursor() {
-    if (!this.userInput)
-      return styleText(["inverse", "hidden"], "_");
-    if (this._cursor >= this.userInput.length)
-      return `${this.userInput}█`;
-    const e = this.userInput.slice(0, this.cursor), t2 = this.userInput.slice(this.cursor, this.cursor + 1), i = this.userInput.slice(this.cursor + 1);
-    return `${e}${styleText("inverse", t2)}${i}`;
-  }
-  get options() {
-    return typeof this.#i == "function" ? this.#i() : this.#i;
-  }
-  constructor(e) {
-    super(e), this.#i = e.options, this.#n = e.placeholder, this.#l = e.completeOnTab === true;
-    const t2 = this.options;
-    this.filteredOptions = [...t2], this.multiple = e.multiple === true, this.#t = typeof e.options == "function" ? e.filter : e.filter ?? m;
-    let i;
-    if (e.initialValue && Array.isArray(e.initialValue) ? this.multiple ? i = e.initialValue : i = e.initialValue.slice(0, 1) : !this.multiple && this.options.length > 0 && (i = [this.options[0]?.value]), i)
-      for (const s of i) {
-        const n = t2.findIndex((r) => r.value === s);
-        n !== -1 && (this.toggleSelected(s), this.#e = n);
-      }
-    this.focusedValue = this.options[this.#e]?.value, this.on("key", (s, n) => this.#u(s, n)), this.on("userInput", (s) => this.#o(s));
-  }
-  _isActionKey(e, t2) {
-    return e === "\t" || this.multiple && this.isNavigating && t2.name === "space" && e !== undefined && e !== "";
-  }
-  #u(e, t2) {
-    const i = t2.name === "up", s = t2.name === "down", n = t2.name === "return", r = this.userInput === "" || this.userInput === "\t", u = this.#n, d = this.options, c = u !== undefined && u !== "" && d.some((o) => !o.disabled && (this.#t ? this.#t(u, o) : true));
-    if (t2.name === "tab" && r && c) {
-      this.userInput === "\t" && this._clearUserInput(), this._setUserInput(u, true), this.isNavigating = false;
-      return;
-    }
-    if (t2.name === "tab" && this.#l && !this.multiple && this.focusedValue !== undefined) {
-      const o = String(this.focusedValue);
-      this._clearUserInput(), this._setUserInput(o, true), this.isNavigating = false;
-      return;
-    }
-    i || s ? (this.#e = findCursor(this.#e, i ? -1 : 1, this.filteredOptions), this.focusedValue = this.filteredOptions[this.#e]?.value, this.multiple || (this.selectedValues = [this.focusedValue]), this.isNavigating = true) : n ? this.value = g(this.multiple, this.selectedValues) : this.multiple ? this.focusedValue !== undefined && (t2.name === "tab" || this.isNavigating && t2.name === "space") ? this.toggleSelected(this.focusedValue) : this.isNavigating = false : (this.focusedValue && (this.selectedValues = [this.focusedValue]), this.isNavigating = false);
-  }
-  deselectAll() {
-    this.selectedValues = [];
-  }
-  toggleSelected(e) {
-    this.filteredOptions.length !== 0 && (this.multiple ? this.selectedValues.includes(e) ? this.selectedValues = this.selectedValues.filter((t2) => t2 !== e) : this.selectedValues = [...this.selectedValues, e] : this.selectedValues = [e]);
-  }
-  #o(e) {
-    if (e !== this.#s) {
-      this.#s = e;
-      const t2 = this.options;
-      e && this.#t ? this.filteredOptions = t2.filter((n) => this.#t?.(e, n)) : this.filteredOptions = [...t2];
-      const i = p$1(this.focusedValue, this.filteredOptions);
-      this.#e = findCursor(i, 0, this.filteredOptions);
-      const s = this.filteredOptions[this.#e];
-      s && !s.disabled ? this.focusedValue = s.value : this.focusedValue = undefined, this.multiple || (this.focusedValue !== undefined ? this.toggleSelected(this.focusedValue) : this.deselectAll());
-    }
-  }
-};
-var _ = {
-  Y: { type: "year", len: 4 },
-  M: { type: "month", len: 2 },
-  D: { type: "day", len: 2 }
-};
-function M(r) {
-  return [...r].map((t2) => _[t2]);
-}
-function P(r) {
-  const i = new Intl.DateTimeFormat(r, {
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit"
-  }).formatToParts(new Date(2000, 0, 15)), s = [];
-  let n = "/";
-  for (const e of i)
-    e.type === "literal" ? n = e.value.trim() || e.value : (e.type === "year" || e.type === "month" || e.type === "day") && s.push({ type: e.type, len: e.type === "year" ? 4 : 2 });
-  return { segments: s, separator: n };
-}
-function p(r) {
-  return Number.parseInt((r || "0").replace(/_/g, "0"), 10) || 0;
-}
-function f(r) {
-  return {
-    year: p(r.year),
-    month: p(r.month),
-    day: p(r.day)
-  };
-}
-function c(r, t2) {
-  return new Date(r || 2001, t2 || 1, 0).getDate();
-}
-function b(r) {
-  const { year: t2, month: i, day: s } = f(r);
-  if (!t2 || t2 < 0 || t2 > 9999 || !i || i < 1 || i > 12 || !s || s < 1)
-    return;
-  const n = new Date(Date.UTC(t2, i - 1, s));
-  if (!(n.getUTCFullYear() !== t2 || n.getUTCMonth() !== i - 1 || n.getUTCDate() !== s))
-    return { year: t2, month: i, day: s };
-}
-function C(r) {
-  const t2 = b(r);
-  return t2 ? new Date(Date.UTC(t2.year, t2.month - 1, t2.day)) : undefined;
-}
-function T2(r, t2, i, s) {
-  const n = i ? {
-    year: i.getUTCFullYear(),
-    month: i.getUTCMonth() + 1,
-    day: i.getUTCDate()
-  } : null, e = s ? {
-    year: s.getUTCFullYear(),
-    month: s.getUTCMonth() + 1,
-    day: s.getUTCDate()
-  } : null;
-  return r === "year" ? { min: n?.year ?? 1, max: e?.year ?? 9999 } : r === "month" ? {
-    min: n && t2.year === n.year ? n.month : 1,
-    max: e && t2.year === e.year ? e.month : 12
-  } : {
-    min: n && t2.year === n.year && t2.month === n.month ? n.day : 1,
-    max: e && t2.year === e.year && t2.month === e.month ? e.day : c(t2.year, t2.month)
-  };
-}
-
-class U extends y {
-  #i;
-  #o;
-  #t;
-  #h;
-  #u;
-  #e = { segmentIndex: 0, positionInSegment: 0 };
-  #n = true;
-  #s = null;
-  inlineError = "";
-  get segmentCursor() {
-    return { ...this.#e };
-  }
-  get segmentValues() {
-    return { ...this.#t };
-  }
-  get segments() {
-    return this.#i;
-  }
-  get separator() {
-    return this.#o;
-  }
-  get formattedValue() {
-    return this.#l(this.#t);
-  }
-  #l(t2) {
-    return this.#i.map((i) => t2[i.type]).join(this.#o);
-  }
-  #r() {
-    this._setUserInput(this.#l(this.#t)), this._setValue(C(this.#t) ?? undefined);
-  }
-  constructor(t2) {
-    const i = t2.format ? { segments: M(t2.format), separator: t2.separator ?? "/" } : P(t2.locale), s = t2.separator ?? i.separator, n = t2.format ? M(t2.format) : i.segments, e = t2.initialValue ?? t2.defaultValue, m2 = e ? {
-      year: String(e.getUTCFullYear()).padStart(4, "0"),
-      month: String(e.getUTCMonth() + 1).padStart(2, "0"),
-      day: String(e.getUTCDate()).padStart(2, "0")
-    } : { year: "____", month: "__", day: "__" }, o = n.map((a) => m2[a.type]).join(s);
-    super({ ...t2, initialUserInput: o }, false), this.#i = n, this.#o = s, this.#t = m2, this.#h = t2.minDate, this.#u = t2.maxDate, this.#r(), this.on("cursor", (a) => this.#f(a)), this.on("key", (a, u) => this.#y(a, u)), this.on("finalize", () => this.#p(t2));
-  }
-  #a() {
-    const t2 = Math.max(0, Math.min(this.#e.segmentIndex, this.#i.length - 1)), i = this.#i[t2];
-    if (i)
-      return this.#e.positionInSegment = Math.max(0, Math.min(this.#e.positionInSegment, i.len - 1)), { segment: i, index: t2 };
-  }
-  #m(t2) {
-    this.inlineError = "", this.#s = null;
-    const i = this.#a();
-    i && (this.#e.segmentIndex = Math.max(0, Math.min(this.#i.length - 1, i.index + t2)), this.#e.positionInSegment = 0, this.#n = true);
-  }
-  #d(t2) {
-    const i = this.#a();
-    if (!i)
-      return;
-    const { segment: s } = i, n = this.#t[s.type], e = !n || n.replace(/_/g, "") === "", m2 = Number.parseInt((n || "0").replace(/_/g, "0"), 10) || 0, o = T2(s.type, f(this.#t), this.#h, this.#u);
-    let a;
-    e ? a = t2 === 1 ? o.min : o.max : a = Math.max(Math.min(o.max, m2 + t2), o.min), this.#t = {
-      ...this.#t,
-      [s.type]: a.toString().padStart(s.len, "0")
-    }, this.#n = true, this.#s = null, this.#r();
-  }
-  #f(t2) {
-    if (t2)
-      switch (t2) {
-        case "right":
-          return this.#m(1);
-        case "left":
-          return this.#m(-1);
-        case "up":
-          return this.#d(1);
-        case "down":
-          return this.#d(-1);
-      }
-  }
-  #y(t2, i) {
-    if (i?.name === "backspace" || i?.sequence === "" || i?.sequence === "\b" || t2 === "" || t2 === "\b") {
-      this.inlineError = "";
-      const n = this.#a();
-      if (!n)
-        return;
-      if (!this.#t[n.segment.type].replace(/_/g, "")) {
-        this.#m(-1);
-        return;
-      }
-      this.#t[n.segment.type] = "_".repeat(n.segment.len), this.#n = true, this.#e.positionInSegment = 0, this.#r();
-      return;
-    }
-    if (i?.name === "tab") {
-      this.inlineError = "";
-      const n = this.#a();
-      if (!n)
-        return;
-      const e = i.shift ? -1 : 1, m2 = n.index + e;
-      m2 >= 0 && m2 < this.#i.length && (this.#e.segmentIndex = m2, this.#e.positionInSegment = 0, this.#n = true);
-      return;
-    }
-    if (t2 && /^[0-9]$/.test(t2)) {
-      const n = this.#a();
-      if (!n)
-        return;
-      const { segment: e } = n, m2 = !this.#t[e.type].replace(/_/g, "");
-      if (this.#n && this.#s !== null && !m2) {
-        const h = this.#s + t2, d = { ...this.#t, [e.type]: h }, g2 = this.#g(d, e);
-        if (g2) {
-          this.inlineError = g2, this.#s = null, this.#n = false;
-          return;
-        }
-        this.inlineError = "", this.#t[e.type] = h, this.#s = null, this.#n = false, this.#r(), n.index < this.#i.length - 1 && (this.#e.segmentIndex = n.index + 1, this.#e.positionInSegment = 0, this.#n = true);
-        return;
-      }
-      this.#n && !m2 && (this.#t[e.type] = "_".repeat(e.len), this.#e.positionInSegment = 0), this.#n = false, this.#s = null;
-      const o = this.#t[e.type], a = o.indexOf("_"), u = a >= 0 ? a : Math.min(this.#e.positionInSegment, e.len - 1);
-      if (u < 0 || u >= e.len)
-        return;
-      let l2 = o.slice(0, u) + t2 + o.slice(u + 1), D = false;
-      if (u === 0 && o === "__" && (e.type === "month" || e.type === "day")) {
-        const h = Number.parseInt(t2, 10);
-        l2 = `0${t2}`, D = h <= (e.type === "month" ? 1 : 2);
-      }
-      if (e.type === "year" && (l2 = (o.replace(/_/g, "") + t2).padStart(e.len, "_")), !l2.includes("_")) {
-        const h = { ...this.#t, [e.type]: l2 }, d = this.#g(h, e);
-        if (d) {
-          this.inlineError = d;
-          return;
-        }
-      }
-      this.inlineError = "", this.#t[e.type] = l2;
-      const y2 = l2.includes("_") ? undefined : b(this.#t);
-      if (y2) {
-        const { year: h, month: d } = y2, g2 = c(h, d);
-        this.#t = {
-          year: String(Math.max(0, Math.min(9999, h))).padStart(4, "0"),
-          month: String(Math.max(1, Math.min(12, d))).padStart(2, "0"),
-          day: String(Math.max(1, Math.min(g2, y2.day))).padStart(2, "0")
-        };
-      }
-      this.#r();
-      const S = l2.indexOf("_");
-      D ? (this.#n = true, this.#s = t2) : S >= 0 ? this.#e.positionInSegment = S : a >= 0 && n.index < this.#i.length - 1 ? (this.#e.segmentIndex = n.index + 1, this.#e.positionInSegment = 0, this.#n = true) : this.#e.positionInSegment = Math.min(u + 1, e.len - 1);
-    }
-  }
-  #g(t2, i) {
-    const { month: s, day: n } = f(t2);
-    if (i.type === "month" && (s < 0 || s > 12))
-      return settings.date.messages.invalidMonth;
-    if (i.type === "day" && (n < 0 || n > 31))
-      return settings.date.messages.invalidDay(31, "any month");
-  }
-  #p(t2) {
-    const { year: i, month: s, day: n } = f(this.#t);
-    if (i && s && n) {
-      const e = c(i, s);
-      this.#t = {
-        ...this.#t,
-        day: String(Math.min(n, e)).padStart(2, "0")
-      };
-    }
-    this.value = C(this.#t) ?? t2.defaultValue ?? undefined;
-  }
-}
-var u$2 = class u extends y {
-  options;
-  cursor = 0;
-  #t;
-  getGroupItems(t2) {
-    return this.options.filter((r) => r.group === t2);
-  }
-  isGroupSelected(t2) {
-    const r = this.getGroupItems(t2), e = this.value;
-    return e === undefined ? false : r.every((s) => e.includes(s.value));
-  }
-  toggleValue() {
-    const t2 = this.options[this.cursor];
-    if (t2 !== undefined)
-      if (this.value === undefined && (this.value = []), t2.group === true) {
-        const r = t2.value, e = this.getGroupItems(r);
-        this.isGroupSelected(r) ? this.value = this.value.filter((s) => e.findIndex((i) => i.value === s) === -1) : this.value = [...this.value, ...e.map((s) => s.value)], this.value = Array.from(new Set(this.value));
-      } else {
-        const r = this.value.includes(t2.value);
-        this.value = r ? this.value.filter((e) => e !== t2.value) : [...this.value, t2.value];
-      }
-  }
-  constructor(t2) {
-    super(t2, false);
-    const { options: r } = t2;
-    this.#t = t2.selectableGroups !== false, this.options = Object.entries(r).flatMap(([e, s]) => [
-      { value: e, group: true, label: e },
-      ...s.map((i) => ({ ...i, group: e }))
-    ]), this.value = [...t2.initialValues ?? []], this.cursor = Math.max(this.options.findIndex(({ value: e }) => e === t2.cursorAt), this.#t ? 0 : 1), this.on("cursor", (e) => {
-      switch (e) {
-        case "left":
-        case "up": {
-          this.cursor = this.cursor === 0 ? this.options.length - 1 : this.cursor - 1;
-          const s = this.options[this.cursor]?.group === true;
-          !this.#t && s && (this.cursor = this.cursor === 0 ? this.options.length - 1 : this.cursor - 1);
-          break;
-        }
-        case "down":
-        case "right": {
-          this.cursor = this.cursor === this.options.length - 1 ? 0 : this.cursor + 1;
-          const s = this.options[this.cursor]?.group === true;
-          !this.#t && s && (this.cursor = this.cursor === this.options.length - 1 ? 0 : this.cursor + 1);
-          break;
-        }
-        case "space":
-          this.toggleValue();
-          break;
-      }
-    });
-  }
-};
-var o = /* @__PURE__ */ new Set(["up", "down", "left", "right"]);
-
-class h extends y {
-  #t = false;
-  #s;
-  focused = "editor";
-  get userInputWithCursor() {
-    if (this.state === "submit")
-      return this.userInput;
-    const t2 = this.userInput;
-    if (this.cursor >= t2.length)
-      return `${t2}█`;
-    const s = t2.slice(0, this.cursor), r = t2.slice(this.cursor, this.cursor + 1), i = t2.slice(this.cursor + 1);
-    return r === `
-` ? `${s}█
-${i}` : `${s}${styleText("inverse", r)}${i}`;
-  }
-  get cursor() {
-    return this._cursor;
-  }
-  #r(t2) {
-    if (this.userInput.length === 0) {
-      this._setUserInput(t2);
-      return;
-    }
-    this._setUserInput(this.userInput.slice(0, this.cursor) + t2 + this.userInput.slice(this.cursor));
-  }
-  #i(t2) {
-    const s = this.value ?? "";
-    switch (t2) {
-      case "up":
-        this._cursor = findTextCursor(this._cursor, 0, -1, s);
-        return;
-      case "down":
-        this._cursor = findTextCursor(this._cursor, 0, 1, s);
-        return;
-      case "left":
-        this._cursor = findTextCursor(this._cursor, -1, 0, s);
-        return;
-      case "right":
-        this._cursor = findTextCursor(this._cursor, 1, 0, s);
-        return;
-    }
-  }
-  _shouldSubmit(t2, s) {
-    if (this.#s)
-      return this.focused === "submit" ? true : (this.#r(`
-`), this._cursor++, false);
-    const r = this.#t;
-    return this.#t = true, r && this.cursor === this.userInput.length ? (this.userInput[this.cursor - 1] === `
-` && (this._setUserInput(this.userInput.slice(0, this.cursor - 1) + this.userInput.slice(this.cursor)), this._cursor--), true) : (this.#r(`
-`), this._cursor++, false);
-  }
-  constructor(t2) {
-    const s = t2.initialUserInput ?? t2.initialValue;
-    super({
-      ...t2,
-      initialUserInput: s
-    }, false), s !== undefined && (this._cursor = s.length), this.#s = t2.showSubmit ?? false, this.on("key", (r, i) => {
-      if (i?.name && o.has(i.name)) {
-        this.#t = false, this.#i(i.name);
-        return;
-      }
-      if (r === "\t" && this.#s) {
-        this.focused = this.focused === "editor" ? "submit" : "editor";
-        return;
-      }
-      if (i?.name !== "return") {
-        if (this.#t = false, i?.name === "backspace" && this.cursor > 0) {
-          this._setUserInput(this.userInput.slice(0, this.cursor - 1) + this.userInput.slice(this.cursor)), this._cursor--;
-          return;
-        }
-        if (i?.name === "delete" && this.cursor < this.userInput.length) {
-          this._setUserInput(this.userInput.slice(0, this.cursor) + this.userInput.slice(this.cursor + 1));
-          return;
-        }
-        r && (this.#s && this.focused === "submit" && (this.focused = "editor"), this.#r(r ?? ""), this._cursor++);
-      }
-    }), this.on("userInput", (r) => {
-      this._setValue(r);
-    }), this.on("finalize", () => {
-      this.value || (this.value = t2.defaultValue), this.value === undefined && (this.value = "");
-    });
-  }
-}
 
 // node_modules/@clack/prompts/dist/index.mjs
-import { styleText as styleText2, stripVTControlCharacters } from "node:util";
+import { styleText, stripVTControlCharacters } from "node:util";
 import process$1 from "node:process";
-var import_sisteransi2 = __toESM(require_src(), 1);
 function isUnicodeSupported() {
   if (process$1.platform !== "win32") {
     return process$1.env.TERM !== "linux";
@@ -1189,7 +544,7 @@ function isUnicodeSupported() {
 }
 var unicode = isUnicodeSupported();
 var isCI = () => process.env.CI === "true";
-var unicodeOr = (o2, e) => unicode ? o2 : e;
+var unicodeOr = (e, o) => unicode ? e : o;
 var S_STEP_ACTIVE = unicodeOr("◆", "*");
 var S_STEP_CANCEL = unicodeOr("■", "x");
 var S_STEP_ERROR = unicodeOr("▲", "x");
@@ -1216,156 +571,174 @@ var S_SUCCESS = unicodeOr("◆", "*");
 var S_WARN = unicodeOr("▲", "!");
 var S_ERROR = unicodeOr("■", "x");
 var MULTISELECT_INSTRUCTIONS = [
-  `${styleText2("dim", "↑/↓")} to navigate`,
-  `${styleText2("dim", "Space:")} select`,
-  `${styleText2("dim", "Enter:")} confirm`
+  `${styleText("dim", "↑/↓")} to navigate`,
+  `${styleText("dim", "Space:")} select`,
+  `${styleText("dim", "Enter:")} confirm`
 ];
 var log = {
   message: (s = [], {
-    symbol: e = styleText2("gray", S_BAR),
-    secondarySymbol: r2 = styleText2("gray", S_BAR),
-    output: m2 = process.stdout,
-    spacing: l2 = 1,
-    withGuide: c2
+    symbol: e = styleText("gray", S_BAR),
+    secondarySymbol: r = styleText("gray", S_BAR),
+    output: m = process.stdout,
+    spacing: l = 1,
+    withGuide: c
   } = {}) => {
-    const t2 = [], o2 = c2 ?? settings.withGuide, f2 = o2 ? r2 : "", O = o2 ? `${e}  ` : "", u3 = o2 ? `${r2}  ` : "";
-    for (let i = 0;i < l2; i++)
-      t2.push(f2);
-    const g2 = Array.isArray(s) ? s : s.split(`
+    const t = [], o = c ?? settings.withGuide, f = o ? r : "", O = o ? `${e}  ` : "", u = o ? `${r}  ` : "";
+    for (let i = 0;i < l; i++)
+      t.push(f);
+    const g = Array.isArray(s) ? s : s.split(`
 `);
-    if (g2.length > 0) {
-      const [i, ...y2] = g2;
-      i.length > 0 ? t2.push(`${O}${i}`) : t2.push(o2 ? e : "");
-      for (const p2 of y2)
-        p2.length > 0 ? t2.push(`${u3}${p2}`) : t2.push(o2 ? r2 : "");
+    if (g.length > 0) {
+      const [i, ...y] = g;
+      i.length > 0 ? t.push(`${O}${i}`) : t.push(o ? e : "");
+      for (const p of y)
+        p.length > 0 ? t.push(`${u}${p}`) : t.push(o ? r : "");
     }
-    m2.write(`${t2.join(`
+    m.write(`${t.join(`
 `)}
 `);
   },
   info: (s, e) => {
-    log.message(s, { ...e, symbol: styleText2("blue", S_INFO) });
+    log.message(s, { ...e, symbol: styleText("blue", S_INFO) });
   },
   success: (s, e) => {
-    log.message(s, { ...e, symbol: styleText2("green", S_SUCCESS) });
+    log.message(s, { ...e, symbol: styleText("green", S_SUCCESS) });
   },
   step: (s, e) => {
-    log.message(s, { ...e, symbol: styleText2("green", S_STEP_SUBMIT) });
+    log.message(s, { ...e, symbol: styleText("green", S_STEP_SUBMIT) });
   },
   warn: (s, e) => {
-    log.message(s, { ...e, symbol: styleText2("yellow", S_WARN) });
+    log.message(s, { ...e, symbol: styleText("yellow", S_WARN) });
   },
   warning: (s, e) => {
     log.warn(s, e);
   },
   error: (s, e) => {
-    log.message(s, { ...e, symbol: styleText2("red", S_ERROR) });
+    log.message(s, { ...e, symbol: styleText("red", S_ERROR) });
   }
 };
-var intro = (o2 = "", t2) => {
-  const i = t2?.output ?? process.stdout, e = t2?.withGuide ?? settings.withGuide ? `${styleText2("gray", S_BAR_START)}  ` : "";
-  i.write(`${e}${o2}
+var intro = (o = "", t) => {
+  const i = t?.output ?? process.stdout, e = t?.withGuide ?? settings.withGuide ? `${styleText("gray", S_BAR_START)}  ` : "";
+  i.write(`${e}${o}
 `);
 };
-var outro = (o2 = "", t2) => {
-  const i = t2?.output ?? process.stdout, e = t2?.withGuide ?? settings.withGuide ? `${styleText2("gray", S_BAR)}
-${styleText2("gray", S_BAR_END)}  ` : "";
-  i.write(`${e}${o2}
+var outro = (o = "", t) => {
+  const i = t?.output ?? process.stdout, e = t?.withGuide ?? settings.withGuide ? `${styleText("gray", S_BAR)}
+${styleText("gray", S_BAR_END)}  ` : "";
+  i.write(`${e}${o}
 
 `);
 };
-var W = (l2) => styleText2("magenta", l2);
+var Y = 30000;
+var Z = (c) => styleText("magenta", c);
 var spinner = ({
-  indicator: l2 = "dots",
-  onCancel: h2,
-  output: n2 = process.stdout,
-  cancelMessage: G,
-  errorMessage: O,
-  frames: E = unicode ? ["◒", "◐", "◓", "◑"] : ["•", "o", "O", "0"],
-  delay: F = unicode ? 80 : 120,
-  signal: m2,
-  ...I
+  indicator: c = "dots",
+  onCancel: b,
+  output: n = process.stdout,
+  cancelMessage: _,
+  errorMessage: C,
+  frames: M = unicode ? ["◒", "◐", "◓", "◑"] : ["•", "o", "O", "0"],
+  delay: O = unicode ? 80 : 120,
+  signal: g,
+  ...E
 } = {}) => {
-  const u3 = isCI();
-  let M2, T3, d = false, S = false, s = "", p2, w = performance.now();
-  const x = getColumns(n2), k = I?.styleFrame ?? W, g2 = (e) => {
-    const r2 = e > 1 ? O ?? settings.messages.error : G ?? settings.messages.cancel;
-    S = e === 1, d && (a2(r2, e), S && typeof h2 == "function" && h2());
-  }, f2 = () => g2(2), i = () => g2(1), A = () => {
-    process.on("uncaughtExceptionMonitor", f2), process.on("unhandledRejection", f2), process.on("SIGINT", i), process.on("SIGTERM", i), process.on("exit", g2), m2 && m2.addEventListener("abort", i);
-  }, H = () => {
-    process.removeListener("uncaughtExceptionMonitor", f2), process.removeListener("unhandledRejection", f2), process.removeListener("SIGINT", i), process.removeListener("SIGTERM", i), process.removeListener("exit", g2), m2 && m2.removeEventListener("abort", i);
-  }, y2 = () => {
-    if (p2 === undefined)
+  const u = isCI(), h = isAccessible(E.accessible);
+  let x, I, p = false, l = false, r = "", v, w = performance.now();
+  const y = getColumns(n), F = E?.styleFrame ?? Z, S = (e) => {
+    const s = e > 1 ? C ?? settings.messages.error : _ ?? settings.messages.cancel;
+    l = e === 1, p && (m(s, e), l && typeof b == "function" && b());
+  }, $ = () => S(2), a = () => S(1), H = () => {
+    process.on("uncaughtExceptionMonitor", $), process.on("unhandledRejection", $), process.on("SIGINT", a), process.on("SIGTERM", a), process.on("exit", S), g && g.addEventListener("abort", a);
+  }, B = () => {
+    process.removeListener("uncaughtExceptionMonitor", $), process.removeListener("unhandledRejection", $), process.removeListener("SIGINT", a), process.removeListener("SIGTERM", a), process.removeListener("exit", S), g && g.removeEventListener("abort", a);
+  }, R = () => {
+    if (v === undefined)
       return;
-    u3 && n2.write(`
+    u && n.write(`
 `);
-    const r2 = wrapAnsi(p2, x, {
+    const s = wrapAnsi(v, y, {
       hard: true,
       trim: false
     }).split(`
 `);
-    r2.length > 1 && n2.write(import_sisteransi2.cursor.up(r2.length - 1)), n2.write(import_sisteransi2.cursor.to(0)), n2.write(import_sisteransi2.erase.down());
-  }, C2 = (e) => e.replace(/\.+$/, ""), _2 = (e) => {
-    const r2 = (performance.now() - e) / 1000, t2 = Math.floor(r2 / 60), o2 = Math.floor(r2 % 60);
-    return t2 > 0 ? `[${t2}m ${o2}s]` : `[${o2}s]`;
-  }, N = I.withGuide ?? settings.withGuide, P2 = (e = "") => {
-    d = true, M2 = block({ output: n2 }), s = C2(e), w = performance.now(), N && n2.write(`${styleText2("gray", S_BAR)}
+    s.length > 1 && n.write(cursor.up(s.length - 1)), n.write(cursor.to(0)), n.write(erase.down());
+  }, L = (e) => e.replace(/\.+$/, ""), T = (e) => {
+    const s = (performance.now() - e) / 1000, i = Math.floor(s / 60), t = Math.floor(s % 60);
+    return i > 0 ? `[${i}m ${t}s]` : `[${t}s]`;
+  }, N = E.withGuide ?? settings.withGuide, P = (e = "") => {
+    if (p = true, l = false, r = L(e), w = performance.now(), H(), h) {
+      r !== "" && n.write(`${r}
+`), I = setInterval(() => {
+        n.write(r === "" ? `still working
+` : `still working: ${r}
 `);
-    let r2 = 0, t2 = 0;
-    A(), T3 = setInterval(() => {
-      if (u3 && s === p2)
+      }, Y);
+      return;
+    }
+    x = block({ output: n }), N && n.write(`${styleText("gray", S_BAR)}
+`);
+    let s = 0, i = 0;
+    I = setInterval(() => {
+      if (u && r === v)
         return;
-      y2(), p2 = s;
-      const o2 = k(E[r2]);
-      let v;
-      if (u3)
-        v = `${o2}  ${s}...`;
-      else if (l2 === "timer")
-        v = `${o2}  ${s} ${_2(w)}`;
+      R(), v = r;
+      const t = F(M[s]);
+      let o;
+      if (u)
+        o = `${t}  ${r}...`;
+      else if (c === "timer")
+        o = `${t}  ${r} ${T(w)}`;
       else {
-        const B = ".".repeat(Math.floor(t2)).slice(0, 3);
-        v = `${o2}  ${s}${B}`;
+        const j = ".".repeat(Math.floor(i)).slice(0, 3);
+        o = `${t}  ${r}${j}`;
       }
-      const j = wrapAnsi(v, x, {
+      const D = wrapAnsi(o, y, {
         hard: true,
         trim: false
       });
-      n2.write(j), r2 = r2 + 1 < E.length ? r2 + 1 : 0, t2 = t2 < 4 ? t2 + 0.125 : 0;
-    }, F);
-  }, a2 = (e = "", r2 = 0, t2 = false) => {
-    if (!d)
-      return;
-    d = false, clearInterval(T3), y2();
-    const o2 = r2 === 0 ? styleText2("green", S_STEP_SUBMIT) : r2 === 1 ? styleText2("red", S_STEP_CANCEL) : styleText2("red", S_STEP_ERROR);
-    s = e ?? s, t2 || (l2 === "timer" ? n2.write(`${o2}  ${s} ${_2(w)}
-`) : n2.write(`${o2}  ${s}
-`)), H(), M2();
+      n.write(D), s = s + 1 < M.length ? s + 1 : 0, i = i < 4 ? i + 0.125 : 0;
+    }, O);
+  }, m = (e = "", s = 0, i = false) => {
+    if (p) {
+      if (p = false, l = s === 1, clearInterval(I), h || R(), r = e ?? r, !i)
+        if (h) {
+          const t = s === 1 ? _ ?? settings.messages.cancel : s === 2 ? C ?? settings.messages.error : "Done", o = r || t;
+          c === "timer" ? n.write(`${o} ${T(w)}
+`) : n.write(`${o}
+`);
+        } else {
+          const t = s === 0 ? styleText("green", S_STEP_SUBMIT) : s === 1 ? styleText("red", S_STEP_CANCEL) : styleText("red", S_STEP_ERROR);
+          c === "timer" ? n.write(`${t}  ${r} ${T(w)}
+`) : n.write(`${t}  ${r}
+`);
+        }
+      B(), x?.();
+    }
   };
   return {
-    start: P2,
-    stop: (e = "") => a2(e, 0),
+    start: P,
+    stop: (e = "") => m(e, 0),
     message: (e = "") => {
-      s = C2(e ?? s);
+      r = L(e ?? r);
     },
-    cancel: (e = "") => a2(e, 1),
-    error: (e = "") => a2(e, 2),
-    clear: () => a2("", 0, true),
+    cancel: (e = "") => m(e, 1),
+    error: (e = "") => m(e, 2),
+    clear: () => m("", 0, true),
     get isCancelled() {
-      return S;
+      return l;
     }
   };
 };
-var u3 = {
+var u2 = {
   light: unicodeOr("─", "-"),
   heavy: unicodeOr("━", "="),
   block: unicodeOr("█", "#")
 };
 var SELECT_INSTRUCTIONS = [
-  `${styleText2("dim", "↑/↓")} to navigate`,
-  `${styleText2("dim", "Enter:")} confirm`
+  `${styleText("dim", "↑/↓")} to navigate`,
+  `${styleText("dim", "Enter:")} confirm`
 ];
-var i = `${styleText2("gray", S_BAR)}  `;
+var i = `${styleText("gray", S_BAR)}  `;
 
 // packages/scanner/src/types.ts
 var ECategory = {
@@ -1544,8 +917,8 @@ function pathMatches(pattern, path) {
     return false;
   }
   let pos = first.length;
-  for (let i2 = 1;i2 < segments.length - 1; i2++) {
-    const seg = segments[i2];
+  for (let i = 1;i < segments.length - 1; i++) {
+    const seg = segments[i];
     if (!seg) {
       continue;
     }
@@ -1642,42 +1015,48 @@ var AI_CRAWLERS = [
     operator: "OpenAI",
     purpose: "training",
     surface: "OpenAI model training",
-    docsUrl: "https://platform.openai.com/docs/bots"
+    docsUrl: "https://platform.openai.com/docs/bots",
+    probeUserAgent: "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; GPTBot/1.4; +https://openai.com/gptbot"
   },
   {
     token: "OAI-SearchBot",
     operator: "OpenAI",
     purpose: "search",
     surface: "ChatGPT Search",
-    docsUrl: "https://platform.openai.com/docs/bots"
+    docsUrl: "https://platform.openai.com/docs/bots",
+    probeUserAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36; compatible; OAI-SearchBot/1.4; +https://openai.com/searchbot"
   },
   {
     token: "ChatGPT-User",
     operator: "OpenAI",
     purpose: "user",
     surface: "ChatGPT live browsing",
-    docsUrl: "https://platform.openai.com/docs/bots"
+    docsUrl: "https://platform.openai.com/docs/bots",
+    probeUserAgent: "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; ChatGPT-User/1.0; +https://openai.com/bot"
   },
   {
     token: "ClaudeBot",
     operator: "Anthropic",
     purpose: "training",
     surface: "Claude model training",
-    docsUrl: "https://support.anthropic.com/en/articles/8896518"
+    docsUrl: "https://support.anthropic.com/en/articles/8896518",
+    probeUserAgent: "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; ClaudeBot/1.0; +https://support.claude.com/en/articles/8896518)"
   },
   {
     token: "Claude-SearchBot",
     operator: "Anthropic",
     purpose: "search",
     surface: "Claude search",
-    docsUrl: "https://support.anthropic.com/en/articles/8896518"
+    docsUrl: "https://support.anthropic.com/en/articles/8896518",
+    probeUserAgent: "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Claude-SearchBot/1.0; +https://support.claude.com/en/articles/8896518)"
   },
   {
     token: "Claude-User",
     operator: "Anthropic",
     purpose: "user",
     surface: "Claude live fetch",
-    docsUrl: "https://support.anthropic.com/en/articles/8896518"
+    docsUrl: "https://support.anthropic.com/en/articles/8896518",
+    probeUserAgent: "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Claude-User/1.0; +https://support.claude.com/en/articles/8896518)"
   },
   {
     token: "Google-Extended",
@@ -1698,14 +1077,16 @@ var AI_CRAWLERS = [
     operator: "Perplexity",
     purpose: "search",
     surface: "Perplexity answers",
-    docsUrl: "https://docs.perplexity.ai/guides/bots"
+    docsUrl: "https://docs.perplexity.ai/guides/bots",
+    probeUserAgent: "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; PerplexityBot/1.0; +https://perplexity.ai/perplexitybot)"
   },
   {
     token: "Perplexity-User",
     operator: "Perplexity",
     purpose: "user",
     surface: "Perplexity live fetch",
-    docsUrl: "https://docs.perplexity.ai/guides/bots"
+    docsUrl: "https://docs.perplexity.ai/guides/bots",
+    probeUserAgent: "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Perplexity-User/1.0; +https://perplexity.ai/perplexity-user)"
   },
   {
     token: "Applebot",
@@ -1785,6 +1166,7 @@ var AI_CRAWLERS = [
     docsUrl: "https://github.com/ai-robots-txt/ai.robots.txt"
   }
 ];
+var PROBED_CRAWLERS = AI_CRAWLERS.filter((crawler) => crawler.probeUserAgent !== undefined);
 var PRIORITY_TOKENS = [
   "GPTBot",
   "OAI-SearchBot",
@@ -1815,12 +1197,12 @@ var robotsAiBotsCheck = defineCheck(def2, async (ctx) => {
     });
   }
   const robots = parseRobots(res.body);
-  const verdicts = AI_CRAWLERS.map((c2) => ({
-    token: c2.token,
-    operator: c2.operator,
-    purpose: c2.purpose,
-    surface: c2.surface,
-    blocked: isFullyBlocked(robots, c2.token)
+  const verdicts = AI_CRAWLERS.map((c) => ({
+    token: c.token,
+    operator: c.operator,
+    purpose: c.purpose,
+    surface: c.surface,
+    blocked: isFullyBlocked(robots, c.token)
   }));
   const priority = verdicts.filter((v) => PRIORITY_TOKENS.includes(v.token));
   const allowedPriority = priority.filter((v) => !v.blocked).length;
@@ -1863,6 +1245,19 @@ var robotsAiBotsCheck = defineCheck(def2, async (ctx) => {
   });
 });
 
+// packages/scanner/src/util/challenge.ts
+var CF_CHALLENGE_MARKERS = ["_cf_chl_opt", "cf-browser-verification"];
+var CF_CHALLENGE_TITLES = ["just a moment", "attention required! | cloudflare"];
+function challengeSignal(html) {
+  const body = html.toLowerCase();
+  const title = /<title[^>]*>([^<]*)<\/title>/.exec(body)?.[1]?.trim() ?? "";
+  const marker = CF_CHALLENGE_MARKERS.find((sig) => body.includes(sig));
+  if (marker !== undefined)
+    return marker;
+  const titleHit = CF_CHALLENGE_TITLES.find((sig) => title.includes(sig));
+  return titleHit !== undefined ? `title: ${titleHit}` : null;
+}
+
 // packages/scanner/src/checks/crawler/anti-bot.ts
 var def3 = {
   id: "crawler.anti-bot",
@@ -1872,8 +1267,6 @@ var def3 = {
   scope: ECheckScope.SITE
 };
 var DOCS3 = "https://developers.cloudflare.com/bots/concepts/ai-crawl-control/";
-var CF_CHALLENGE_MARKERS = ["_cf_chl_opt", "cf-browser-verification"];
-var CF_CHALLENGE_TITLES = ["just a moment", "attention required! | cloudflare"];
 var CF_FIX = "Allowlist verified AI crawlers via Cloudflare AI Crawl Control (or your WAF) so GPTBot, ClaudeBot, PerplexityBot et al. are not served a JS challenge.";
 var antiBotCheck = defineCheck(def3, (ctx) => {
   const { raw } = ctx;
@@ -1896,13 +1289,11 @@ var antiBotCheck = defineCheck(def3, (ctx) => {
       status
     });
   }
-  const title = /<title[^>]*>([^<]*)<\/title>/.exec(body)?.[1]?.trim() ?? "";
-  const cfMarker = CF_CHALLENGE_MARKERS.find((sig) => body.includes(sig));
-  const cfTitle = CF_CHALLENGE_TITLES.find((sig) => title.includes(sig));
-  if (cfMarker !== undefined || cfTitle !== undefined) {
+  const cfSignal = challengeSignal(raw.body);
+  if (cfSignal !== null) {
     return fail(`A Cloudflare anti-bot interstitial was detected in the response. ${blockedNote}`, {
       vendor: "Cloudflare",
-      signal: cfMarker ?? `title: ${cfTitle}`,
+      signal: cfSignal,
       status
     });
   }
@@ -2013,7 +1404,7 @@ var DOCS5 = "https://developers.google.com/search/docs/crawling-indexing/301-red
 var redirectsCheck = defineCheck(def5, (ctx) => {
   const { raw } = ctx;
   const hops = raw.redirects;
-  const chain = hops.map((h2) => ({ from: h2.url, status: h2.status, to: h2.location }));
+  const chain = hops.map((h) => ({ from: h.url, status: h.status, to: h.location }));
   if (raw.error !== undefined && /redirect loop|redirects/i.test(raw.error)) {
     return makeResult(def5, EStatus.FAIL, `Redirects never resolve: ${raw.error}. Crawlers abandon the URL without ever reaching content.`, {
       evidence: { error: raw.error, hops: chain },
@@ -2082,8 +1473,17 @@ var ttfbCheck = defineCheck(def6, (ctx) => {
 
 // packages/scanner/src/util/html.ts
 var TAG_RE = (tag) => new RegExp(`<${tag}\\b[^>]*>([\\s\\S]*?)</${tag}>`, "gi");
+function stripNonContent(html, replacement) {
+  let current = html;
+  let next = html;
+  do {
+    current = next;
+    next = current.replace(SCRIPT_BLOCK_RE, replacement).replace(STYLE_BLOCK_RE, replacement).replace(COMMENT_BLOCK_RE, replacement);
+  } while (next !== current);
+  return current;
+}
 function htmlToText(html) {
-  return html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, " ").replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, " ").replace(/<!--[\s\S]*?-->/g, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;/gi, " ").replace(/\s+/g, " ").trim();
+  return stripNonContent(html, " ").replace(/<[^>]+>/g, " ").replace(/&nbsp;/gi, " ").replace(/\s+/g, " ").trim();
 }
 function wordCount(text) {
   if (text.length === 0) {
@@ -2102,9 +1502,9 @@ function extractHtmlLangAttr(html) {
 function extractMetaTags(html) {
   const tags = [];
   const re = /<meta\b([^>]*)>/gi;
-  let m2;
-  while ((m2 = re.exec(html)) !== null) {
-    const attrs = m2[1] ?? "";
+  let m;
+  while ((m = re.exec(html)) !== null) {
+    const attrs = m[1] ?? "";
     tags.push({
       name: attr(attrs, "name"),
       property: attr(attrs, "property"),
@@ -2115,15 +1515,15 @@ function extractMetaTags(html) {
 }
 function metaContent(tags, key) {
   const lowered = key.toLowerCase();
-  const hit = tags.find((t2) => t2.name?.toLowerCase() === lowered || t2.property?.toLowerCase() === lowered);
+  const hit = tags.find((t) => t.name?.toLowerCase() === lowered || t.property?.toLowerCase() === lowered);
   return hit?.content;
 }
 function extractJsonLd(html) {
   const out = [];
   const re = /<script\b[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi;
-  let m2;
-  while ((m2 = re.exec(html)) !== null) {
-    const raw = (m2[1] ?? "").trim();
+  let m;
+  while ((m = re.exec(html)) !== null) {
+    const raw = (m[1] ?? "").trim();
     if (raw.length === 0) {
       continue;
     }
@@ -2142,11 +1542,11 @@ function jsonLdTypes(blocks) {
     }
     if (node && typeof node === "object") {
       const obj = node;
-      const t2 = obj["@type"];
-      if (typeof t2 === "string") {
-        types.add(t2);
-      } else if (Array.isArray(t2)) {
-        t2.forEach((x) => typeof x === "string" && types.add(x));
+      const t = obj["@type"];
+      if (typeof t === "string") {
+        types.add(t);
+      } else if (Array.isArray(t)) {
+        t.forEach((x) => typeof x === "string" && types.add(x));
       }
       if (Array.isArray(obj["@graph"])) {
         obj["@graph"].forEach(visit);
@@ -2163,27 +1563,66 @@ function countTag(html, tag) {
 function tagTextContents(html, tag) {
   const out = [];
   const re = TAG_RE(tag);
-  let m2;
-  while ((m2 = re.exec(html)) !== null) {
-    out.push(htmlToText(m2[1] ?? ""));
+  let m;
+  while ((m = re.exec(html)) !== null) {
+    out.push(htmlToText(m[1] ?? ""));
   }
   return out;
 }
 function extractCanonical(html) {
   const re = /<link\b([^>]*\brel=["']canonical["'][^>]*)>/i;
-  const m2 = re.exec(html);
-  if (!m2) {
+  const m = re.exec(html);
+  if (!m) {
     return null;
   }
-  return attr(m2[1] ?? "", "href") ?? null;
+  return attr(m[1] ?? "", "href") ?? null;
 }
 function hasHreflang(html) {
   return /<link\b[^>]*\bhreflang=["'][^"']+["'][^>]*>/i.test(html);
 }
+function extractAnchors(html) {
+  const out = [];
+  const re = /<a\b([^>]*)>([\s\S]*?)<\/a>/gi;
+  let m;
+  while ((m = re.exec(html)) !== null) {
+    const attrs = m[1] ?? "";
+    const inner = m[2] ?? "";
+    const href = attrValue(attrs, "href");
+    if (href === undefined) {
+      continue;
+    }
+    const imgAttrs = /<img\b([^>]*)>/i.exec(inner)?.[1] ?? "";
+    const label = (attrValue(attrs, "aria-label") || attrValue(attrs, "title") || attrValue(imgAttrs, "alt") || "").replace(/\s+/g, " ").trim();
+    out.push({ href: href.trim(), text: htmlToText(inner), label });
+  }
+  return out;
+}
+function extractLinkTags(html) {
+  const out = [];
+  const re = /<link\b([^>]*)>/gi;
+  let m;
+  while ((m = re.exec(html)) !== null) {
+    const attrs = m[1] ?? "";
+    out.push({
+      rel: attrValue(attrs, "rel") ?? "",
+      type: attrValue(attrs, "type") ?? "",
+      href: attrValue(attrs, "href") ?? ""
+    });
+  }
+  return out;
+}
+var SCRIPT_BLOCK_RE = /<script\b[^>]*>[\s\S]*?<\/script\b[^>]*>/gi;
+var STYLE_BLOCK_RE = /<style\b[^>]*>[\s\S]*?<\/style\b[^>]*>/gi;
+var COMMENT_BLOCK_RE = /<!--[\s\S]*?--!?>/g;
+function attrValue(attrs, name) {
+  const re = new RegExp(`(?:^|[\\s"'])${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"'>]+))`, "i");
+  const m = re.exec(attrs);
+  return m?.[1] ?? m?.[2] ?? m?.[3];
+}
 function attr(attrs, name) {
   const re = new RegExp(`\\b${name}=["']([^"']*)["']`, "i");
-  const m2 = re.exec(attrs);
-  return m2?.[1];
+  const m = re.exec(attrs);
+  return m?.[1];
 }
 
 // packages/scanner/src/checks/crawler/http-status.ts
@@ -2325,8 +1764,8 @@ function isPrivateAddress(ip) {
     const bytes = ipv6ToBytes(trimmed);
     return bytes === null ? true : isPrivateIpv6(bytes);
   }
-  const n2 = ipv4ToInt(trimmed);
-  return n2 === null ? true : isPrivateIpv4(n2);
+  const n = ipv4ToInt(trimmed);
+  return n === null ? true : isPrivateIpv4(n);
 }
 function normalizeUrl(input) {
   const trimmed = input.trim();
@@ -2358,7 +1797,7 @@ function ipv4ToInt(ip) {
   if (parts.length !== 4) {
     return null;
   }
-  let n2 = 0;
+  let n = 0;
   for (const part of parts) {
     if (!/^\d{1,3}$/.test(part)) {
       return null;
@@ -2367,18 +1806,18 @@ function ipv4ToInt(ip) {
     if (value > 255) {
       return null;
     }
-    n2 = n2 * 256 + value;
+    n = n * 256 + value;
   }
-  return n2 >>> 0;
+  return n >>> 0;
 }
-function isPrivateIpv4(n2) {
+function isPrivateIpv4(n) {
   const inRange = (base, bits) => {
-    const b2 = ipv4ToInt(base);
-    if (b2 === null) {
+    const b = ipv4ToInt(base);
+    if (b === null) {
       return false;
     }
     const mask = bits === 0 ? 0 : 4294967295 << 32 - bits >>> 0;
-    return (n2 & mask) === (b2 & mask);
+    return (n & mask) === (b & mask);
   };
   return inRange("0.0.0.0", 8) || inRange("10.0.0.0", 8) || inRange("100.64.0.0", 10) || inRange("127.0.0.0", 8) || inRange("169.254.0.0", 16) || inRange("172.16.0.0", 12) || inRange("192.0.0.0", 24) || inRange("192.0.2.0", 24) || inRange("192.168.0.0", 16) || inRange("198.18.0.0", 15) || inRange("198.51.100.0", 24) || inRange("203.0.113.0", 24) || inRange("224.0.0.0", 4) || inRange("240.0.0.0", 4);
 }
@@ -2390,12 +1829,12 @@ function ipv6ToBytes(input) {
   const lastColon = s.lastIndexOf(":");
   const tail = s.slice(lastColon + 1);
   if (tail.includes(".")) {
-    const n2 = ipv4ToInt(tail);
-    if (n2 === null) {
+    const n = ipv4ToInt(tail);
+    if (n === null) {
       return null;
     }
-    const hi = (n2 >>> 16 & 65535).toString(16);
-    const lo = (n2 & 65535).toString(16);
+    const hi = (n >>> 16 & 65535).toString(16);
+    const lo = (n & 65535).toString(16);
     s = `${s.slice(0, lastColon + 1)}${hi}:${lo}`;
   }
   const halves = s.split("::");
@@ -2433,16 +1872,16 @@ function hextetsToBytes(segment) {
   }
   return out;
 }
-function isPrivateIpv6(b2) {
-  const at = (i2) => b2[i2] ?? 0;
-  const mapped = at(10) === 255 && at(11) === 255 && b2.slice(0, 10).every((x) => x === 0);
+function isPrivateIpv6(b) {
+  const at = (i) => b[i] ?? 0;
+  const mapped = at(10) === 255 && at(11) === 255 && b.slice(0, 10).every((x) => x === 0);
   if (mapped) {
     return isPrivateIpv4((at(12) << 24 | at(13) << 16 | at(14) << 8 | at(15)) >>> 0);
   }
-  if (b2.every((x) => x === 0)) {
+  if (b.every((x) => x === 0)) {
     return true;
   }
-  if (at(15) === 1 && b2.slice(0, 15).every((x) => x === 0)) {
+  if (at(15) === 1 && b.slice(0, 15).every((x) => x === 0)) {
     return true;
   }
   if ((at(0) & 254) === 252) {
@@ -2533,9 +1972,76 @@ var wwwConsistencyCheck = defineCheck(def9, async (ctx) => {
   });
 });
 
+// packages/scanner/src/crawler-access.ts
+var EProbeOutcome = {
+  SERVED: "served",
+  REFUSED: "refused",
+  CHALLENGED: "challenged",
+  NO_RESPONSE: "no-response"
+};
+var ERobotsRule = {
+  ALLOWED: "allowed",
+  BLOCKED: "blocked",
+  NO_ROBOTS: "no-robots"
+};
+var PURPOSES = Object.values(ECrawlerPurpose);
+var OUTCOMES = Object.values(EProbeOutcome);
+function isCrawlerProbe(value) {
+  if (typeof value !== "object" || value === null)
+    return false;
+  const outcome = field(value, "outcome");
+  return typeof field(value, "token") === "string" && typeof field(value, "status") === "number" && typeof outcome === "string" && OUTCOMES.includes(outcome);
+}
+function crawlerAccessRows(checks) {
+  const robotsEvidence = checks.find((c) => c.id === "crawler.robots.ai-bots")?.evidence;
+  if (robotsEvidence === undefined)
+    return null;
+  const noRobots = robotsEvidence["robotsPresent"] === false;
+  const rawVerdicts = robotsEvidence["crawlers"];
+  const verdicts = Array.isArray(rawVerdicts) ? rawVerdicts.filter(isRobotsVerdict) : [];
+  if (!noRobots && verdicts.length === 0)
+    return null;
+  const rawProbes = checks.find((c) => c.id === "crawler.ua-blocking")?.evidence?.["probes"];
+  const probes = new Map;
+  if (Array.isArray(rawProbes)) {
+    for (const item of rawProbes) {
+      if (isCrawlerProbe(item))
+        probes.set(item.token, item);
+    }
+  }
+  const base = verdicts.length > 0 ? verdicts : AI_CRAWLERS.map((c) => ({
+    token: c.token,
+    operator: c.operator,
+    purpose: c.purpose,
+    surface: c.surface,
+    blocked: false
+  }));
+  const rows = base.map((v) => {
+    const robots = noRobots ? ERobotsRule.NO_ROBOTS : v.blocked ? ERobotsRule.BLOCKED : ERobotsRule.ALLOWED;
+    const probe = probes.get(v.token) ?? null;
+    return {
+      token: v.token,
+      operator: v.operator,
+      purpose: v.purpose,
+      surface: v.surface,
+      robots,
+      probe,
+      silentBlock: robots !== ERobotsRule.BLOCKED && probe !== null && probe.outcome !== EProbeOutcome.SERVED
+    };
+  });
+  return [...rows.filter((r) => r.probe !== null), ...rows.filter((r) => r.probe === null)];
+}
+function isRobotsVerdict(value) {
+  if (typeof value !== "object" || value === null)
+    return false;
+  const purpose = field(value, "purpose");
+  return typeof field(value, "token") === "string" && typeof field(value, "operator") === "string" && typeof field(value, "surface") === "string" && typeof field(value, "blocked") === "boolean" && typeof purpose === "string" && PURPOSES.includes(purpose);
+}
+function field(value, key) {
+  return Object.getOwnPropertyDescriptor(value, key)?.value;
+}
+
 // packages/scanner/src/checks/crawler/ua-blocking.ts
-var GPTBOT_UA = "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; GPTBot/1.1; +https://openai.com/gptbot";
-var BLOCKED_STATUSES = new Set([401, 403, 406, 429, 503]);
 var def10 = {
   id: "crawler.ua-blocking",
   category: ECategory.CRAWLER_ACCESS,
@@ -2543,37 +2049,55 @@ var def10 = {
   title: "Server responds equally to AI user-agents",
   scope: ECheckScope.SITE
 };
+var FIX = "Review your WAF or bot-management rules and allowlist verified AI crawlers by their published IP ranges instead of blocking by user-agent. This scan sends each crawler's documented user-agent from isready.ai's servers, so a rule that only blocks unverified AI user-agents can refuse it while the real crawler gets through; confirm in your WAF logs.";
 var uaBlocking = defineCheck(def10, async (ctx) => {
   if (!ctx.raw.ok) {
     return makeResult(def10, EStatus.INFO, "primary fetch failed — UA comparison skipped", {
       evidence: { normalStatus: ctx.raw.status }
     });
   }
-  const asBot = await ctx.fetchWith(ctx.url, { "user-agent": GPTBOT_UA });
-  const evidence = { normalStatus: ctx.raw.status, gptbotUaStatus: asBot.status };
-  if (asBot.ok) {
-    return makeResult(def10, EStatus.PASS, "AI user-agents receive the same response as browsers", {
-      evidence
-    });
+  const robotsRes = await ctx.fetchCached(new URL("/robots.txt", ctx.url).toString());
+  const hasRobots = robotsRes.error === undefined && robotsRes.status >= 200 && robotsRes.status < 400 && robotsRes.body.trim().length > 0;
+  const robots = hasRobots ? parseRobots(robotsRes.body) : null;
+  const probes = await Promise.all(PROBED_CRAWLERS.map(async (crawler) => {
+    const res = await ctx.fetchWith(ctx.url, { "user-agent": crawler.probeUserAgent });
+    return { token: crawler.token, status: res.status, outcome: classify(res) };
+  }));
+  const evidence = { normalStatus: ctx.raw.status, probes: probes.map((p) => ({ ...p })) };
+  const refused = PROBED_CRAWLERS.flatMap((crawler) => {
+    const probe = probes.find((p) => p.token === crawler.token);
+    return probe !== undefined && probe.outcome !== EProbeOutcome.SERVED ? [{ crawler, probe }] : [];
+  });
+  if (refused.length === 0) {
+    return makeResult(def10, EStatus.PASS, `All ${probes.length} AI user-agents get the same response as a browser.`, { evidence });
   }
-  if (BLOCKED_STATUSES.has(asBot.status) || asBot.status === 0) {
-    return makeResult(def10, EStatus.WARN, `requests presenting a GPTBot user-agent get HTTP ${asBot.status || "no response"} while normal requests get ${ctx.raw.status} — a WAF/server rule is discriminating AI crawlers`, {
-      score: 0.25,
-      fix: "Review WAF/bot-management rules: if you want AI visibility, allowlist verified AI crawlers (by published IP ranges) instead of blocking by user-agent. Note: if your rule only blocks UNVERIFIED AI user-agents, real crawlers from provider IPs may still pass.",
-      impact: ELevel.HIGH,
-      effort: ELevel.MEDIUM,
-      evidence,
-      docsUrl: "https://developers.cloudflare.com/ai-crawl-control/"
-    });
-  }
-  return makeResult(def10, EStatus.WARN, `AI user-agent receives HTTP ${asBot.status} (normal: ${ctx.raw.status}) — responses differ`, {
-    score: 0.5,
-    fix: "Serve the same content to AI crawlers as to browsers.",
-    impact: ELevel.MEDIUM,
+  const list = refused.map(({ probe }) => `${probe.token} (${describe(probe)})`).join(", ");
+  const robotsAllowed = refused.filter(({ crawler }) => robots === null || !isFullyBlocked(robots, crawler.token)).map(({ crawler }) => crawler.token);
+  const silentNote = robotsAllowed.length > 0 ? ` robots.txt allows ${robotsAllowed.join(", ")}, so nothing in robots.txt shows this block.` : "";
+  const searchOrUser = refused.some(({ crawler }) => crawler.purpose === ECrawlerPurpose.SEARCH || crawler.purpose === ECrawlerPurpose.USER);
+  return makeResult(def10, EStatus.WARN, `${refused.length} of ${probes.length} AI user-agents are turned away while a browser gets HTTP ${ctx.raw.status}: ${list}.${silentNote}`, {
+    score: Math.max(0.25, 1 - 0.75 * refused.length / probes.length),
+    fix: FIX,
+    impact: searchOrUser ? ELevel.HIGH : ELevel.MEDIUM,
     effort: ELevel.MEDIUM,
-    evidence
+    evidence,
+    docsUrl: "https://developers.cloudflare.com/ai-crawl-control/"
   });
 });
+function classify(res) {
+  if (res.status === 0 || res.error !== undefined)
+    return EProbeOutcome.NO_RESPONSE;
+  if (res.status < 200 || res.status >= 300)
+    return EProbeOutcome.REFUSED;
+  return challengeSignal(res.body) !== null ? EProbeOutcome.CHALLENGED : EProbeOutcome.SERVED;
+}
+function describe(probe) {
+  if (probe.outcome === EProbeOutcome.CHALLENGED)
+    return "challenge page";
+  if (probe.outcome === EProbeOutcome.NO_RESPONSE)
+    return "no response";
+  return String(probe.status);
+}
 
 // packages/scanner/src/checks/crawler/snippet-directives.ts
 var def11 = {
@@ -2612,6 +2136,43 @@ var snippetDirectives = defineCheck(def11, (ctx) => {
   });
 });
 
+// packages/scanner/src/checks/crawler/feed.ts
+var def12 = {
+  id: "crawler.feed",
+  category: ECategory.CRAWLER_ACCESS,
+  weight: 0,
+  title: "RSS or Atom feed (informational)",
+  scope: ECheckScope.SITE
+};
+var DOCS10 = "https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap";
+var FEED_TYPES = new Set([
+  "application/rss+xml",
+  "application/atom+xml",
+  "application/feed+json"
+]);
+var feedCheck = defineCheck(def12, (ctx) => {
+  const feeds = extractLinkTags(ctx.raw.body).filter((link) => link.rel.toLowerCase().split(/\s+/).includes("alternate") && FEED_TYPES.has(link.type.toLowerCase()) && link.href.length > 0).map((link) => ({
+    type: link.type.toLowerCase(),
+    href: resolveHref(ctx.raw.finalUrl, link.href)
+  }));
+  const first = feeds[0];
+  if (first !== undefined) {
+    return makeResult(def12, EStatus.INFO, `feed advertised: ${first.href}`, {
+      evidence: { feeds },
+      score: 1,
+      docsUrl: DOCS10
+    });
+  }
+  return makeResult(def12, EStatus.INFO, "no RSS, Atom or JSON Feed is advertised in the page head. Search engines accept feeds as sitemaps; this is reported and never scored.", { evidence: { feeds }, score: 1, docsUrl: DOCS10 });
+});
+function resolveHref(base, href) {
+  try {
+    return resolveUrl(base, href);
+  } catch {
+    return href;
+  }
+}
+
 // packages/scanner/src/checks/crawler/index.ts
 var crawlerChecks = [
   robotsExistsCheck,
@@ -2624,11 +2185,12 @@ var crawlerChecks = [
   noindexCheck,
   wwwConsistencyCheck,
   uaBlocking,
-  snippetDirectives
+  snippetDirectives,
+  feedCheck
 ];
 
 // packages/scanner/src/checks/rendering/empty-shell.ts
-var def12 = {
+var def13 = {
   id: "rendering.empty-shell",
   category: ECategory.RENDERING,
   weight: 4,
@@ -2636,17 +2198,17 @@ var def12 = {
 };
 var EMPTY_MOUNT_RE = /<div[^>]*id=["'](root|app|__next|___gatsby)["'][^>]*>\s*<\/div>/i;
 var FINGERPRINT_RES = [/data-reactroot/i, /ng-version=/i, /data-v-app/i, /id=["']__nuxt["']/i];
-var emptyShell = defineCheck(def12, (ctx) => {
+var emptyShell = defineCheck(def13, (ctx) => {
   const html = ctx.raw.body;
   const words = wordCount(htmlToText(html));
   if (words >= 100) {
-    return makeResult(def12, EStatus.PASS, "initial HTML carries substantive content", {
+    return makeResult(def13, EStatus.PASS, "initial HTML carries substantive content", {
       evidence: { words }
     });
   }
   const hasFingerprint = EMPTY_MOUNT_RE.test(html) || FINGERPRINT_RES.some((re) => re.test(html));
   if (words < 30 && hasFingerprint) {
-    return makeResult(def12, EStatus.FAIL, "page is an empty SPA shell — no content without JS", {
+    return makeResult(def13, EStatus.FAIL, "page is an empty SPA shell — no content without JS", {
       fix: "render content server-side (SSR/SSG) so crawlers receive real HTML",
       impact: ELevel.HIGH,
       effort: ELevel.HIGH,
@@ -2654,7 +2216,7 @@ var emptyShell = defineCheck(def12, (ctx) => {
     });
   }
   if (words < 30) {
-    return makeResult(def12, EStatus.WARN, "near-empty initial HTML", {
+    return makeResult(def13, EStatus.WARN, "near-empty initial HTML", {
       score: 0.5,
       fix: "ensure primary content is present in the server-rendered HTML",
       impact: ELevel.MEDIUM,
@@ -2662,7 +2224,7 @@ var emptyShell = defineCheck(def12, (ctx) => {
       evidence: { words, hasFingerprint }
     });
   }
-  return makeResult(def12, EStatus.WARN, "thin initial HTML", {
+  return makeResult(def13, EStatus.WARN, "thin initial HTML", {
     score: 0.5,
     fix: "expand the server-rendered content so crawlers have more to index",
     impact: ELevel.MEDIUM,
@@ -2672,13 +2234,13 @@ var emptyShell = defineCheck(def12, (ctx) => {
 });
 
 // packages/scanner/src/checks/rendering/main-content.ts
-var def13 = {
+var def14 = {
   id: "rendering.main-content",
   category: ECategory.RENDERING,
   weight: 2,
   title: "Main content extractability"
 };
-var mainContent = defineCheck(def13, (ctx) => {
+var mainContent = defineCheck(def14, (ctx) => {
   const html = ctx.raw.body;
   const hasMain = countTag(html, "main") > 0 || countTag(html, "article") > 0;
   const hasSingleH1 = countTag(html, "h1") === 1;
@@ -2701,13 +2263,13 @@ var mainContent = defineCheck(def13, (ctx) => {
   const score = signals / 4;
   const evidence = { signals, hasMain, hasSingleH1, hasH2, hasChrome };
   if (signals === 4) {
-    return makeResult(def13, EStatus.PASS, "served HTML is semantically extractable", {
+    return makeResult(def14, EStatus.PASS, "served HTML is semantically extractable", {
       evidence
     });
   }
   const detail = `missing semantic signals: ${missing.join(", ")}`;
   if (signals >= 2) {
-    return makeResult(def13, EStatus.WARN, detail, {
+    return makeResult(def14, EStatus.WARN, detail, {
       score,
       fix: "add the missing semantic landmarks so crawlers can isolate the main content",
       impact: ELevel.MEDIUM,
@@ -2715,7 +2277,7 @@ var mainContent = defineCheck(def13, (ctx) => {
       evidence
     });
   }
-  return makeResult(def13, EStatus.FAIL, detail, {
+  return makeResult(def14, EStatus.FAIL, detail, {
     score,
     fix: "wrap content in <main>/<article> with a single <h1> and section headings",
     impact: ELevel.MEDIUM,
@@ -2725,28 +2287,28 @@ var mainContent = defineCheck(def13, (ctx) => {
 });
 
 // packages/scanner/src/checks/rendering/noscript-fallback.ts
-var def14 = {
+var def15 = {
   id: "rendering.noscript",
   category: ECategory.RENDERING,
   weight: 1,
   title: "Noscript fallback"
 };
-var noscriptFallback = defineCheck(def14, (ctx) => {
+var noscriptFallback = defineCheck(def15, (ctx) => {
   const html = ctx.raw.body;
   const words = wordCount(htmlToText(html));
   if (words >= 50) {
-    return makeResult(def14, EStatus.PASS, "content is present in raw HTML — fallback not needed", {
+    return makeResult(def15, EStatus.PASS, "content is present in raw HTML — fallback not needed", {
       evidence: { words }
     });
   }
   if (countTag(html, "script") === 0) {
-    return makeResult(def14, EStatus.PASS, "thin page but no JavaScript — nothing hidden behind JS", {
+    return makeResult(def15, EStatus.PASS, "thin page but no JavaScript — nothing hidden behind JS", {
       evidence: { words, scripts: 0 }
     });
   }
   const noscriptWords = tagTextContents(html, "noscript").reduce((sum, text) => sum + wordCount(text), 0);
   if (noscriptWords > 20) {
-    return makeResult(def14, EStatus.WARN, "noscript fallback exists but AI crawlers index it poorly", {
+    return makeResult(def15, EStatus.WARN, "noscript fallback exists but AI crawlers index it poorly", {
       score: 0.5,
       fix: "serve real content in the initial HTML rather than relying on <noscript>",
       impact: ELevel.LOW,
@@ -2754,7 +2316,7 @@ var noscriptFallback = defineCheck(def14, (ctx) => {
       evidence: { words, noscriptWords }
     });
   }
-  return makeResult(def14, EStatus.FAIL, "no fallback at all — crawlers see an empty page", {
+  return makeResult(def15, EStatus.FAIL, "no fallback at all — crawlers see an empty page", {
     score: 0,
     fix: "render content server-side so non-JS crawlers receive real HTML",
     impact: ELevel.MEDIUM,
@@ -2764,14 +2326,14 @@ var noscriptFallback = defineCheck(def14, (ctx) => {
 });
 
 // packages/scanner/src/checks/rendering/markdown-negotiation.ts
-var def15 = {
+var def16 = {
   id: "rendering.markdown-negotiation",
   category: ECategory.RENDERING,
   weight: 1,
   title: "Markdown content negotiation",
   scope: ECheckScope.SITE
 };
-var markdownNegotiation = defineCheck(def15, async (ctx) => {
+var markdownNegotiation = defineCheck(def16, async (ctx) => {
   const response = await ctx.fetchWith(ctx.url, {
     accept: "text/markdown, text/html;q=0.8, */*;q=0.5"
   });
@@ -2779,7 +2341,7 @@ var markdownNegotiation = defineCheck(def15, async (ctx) => {
   const vary = response.headers["vary"] ?? "";
   const looksMarkdown = contentType.includes("text/markdown") || contentType.includes("text/plain") && !response.body.trimStart().startsWith("<");
   if (response.ok && looksMarkdown) {
-    return makeResult(def15, EStatus.PASS, "serves Markdown via Accept negotiation (~80% fewer tokens for agents)", {
+    return makeResult(def16, EStatus.PASS, "serves Markdown via Accept negotiation (~80% fewer tokens for agents)", {
       evidence: {
         contentType,
         varyAccept: vary.toLowerCase().includes("accept"),
@@ -2788,24 +2350,24 @@ var markdownNegotiation = defineCheck(def15, async (ctx) => {
       docsUrl: "https://blog.cloudflare.com/markdown-for-agents/"
     });
   }
-  return makeResult(def15, EStatus.INFO, "no Markdown negotiation — emerging standard (Cloudflare, Vercel, Mintlify serve it); no score impact", {
+  return makeResult(def16, EStatus.INFO, "no Markdown negotiation — emerging standard (Cloudflare, Vercel, Mintlify serve it); no score impact", {
     evidence: { contentType },
     docsUrl: "https://blog.cloudflare.com/markdown-for-agents/"
   });
 });
 
 // packages/scanner/src/checks/rendering/image-alt.ts
-var def16 = {
+var def17 = {
   id: "rendering.image-alt",
   category: ECategory.RENDERING,
   weight: 1,
   title: "Images carry alt text"
 };
-var imageAlt = defineCheck(def16, (ctx) => {
+var imageAlt = defineCheck(def17, (ctx) => {
   const html = ctx.raw.body;
   const imgs = html.match(/<img\b[^>]*>/gi) ?? [];
   if (imgs.length === 0) {
-    return makeResult(def16, EStatus.INFO, "no <img> elements found — nothing to check", {
+    return makeResult(def17, EStatus.INFO, "no <img> elements found — nothing to check", {
       evidence: { images: 0 }
     });
   }
@@ -2813,11 +2375,11 @@ var imageAlt = defineCheck(def16, (ctx) => {
   const coverage = withAlt / imgs.length;
   const evidence = { images: imgs.length, withAlt, coverage: Math.round(coverage * 100) / 100 };
   if (coverage >= 0.8) {
-    return makeResult(def16, EStatus.PASS, `${withAlt}/${imgs.length} images have alt text`, {
+    return makeResult(def17, EStatus.PASS, `${withAlt}/${imgs.length} images have alt text`, {
       evidence
     });
   }
-  return makeResult(def16, coverage >= 0.5 ? EStatus.WARN : EStatus.FAIL, `only ${withAlt}/${imgs.length} images have alt text — invisible to multimodal extraction`, {
+  return makeResult(def17, coverage >= 0.5 ? EStatus.WARN : EStatus.FAIL, `only ${withAlt}/${imgs.length} images have alt text — invisible to multimodal extraction`, {
     score: coverage,
     fix: 'Add descriptive alt attributes to every meaningful image (empty alt="" for decorative ones).',
     impact: ELevel.MEDIUM,
@@ -2836,7 +2398,7 @@ var renderingChecks = [
 ];
 
 // packages/scanner/src/checks/structured-data/json-ld.ts
-var def17 = {
+var def18 = {
   id: "structured.json-ld",
   category: ECategory.STRUCTURED_DATA,
   weight: 5,
@@ -2853,10 +2415,10 @@ var CONTENT_TYPES = new Set([
   "HowTo",
   "BreadcrumbList"
 ]);
-var jsonLdCheck = defineCheck(def17, (ctx) => {
+var jsonLdCheck = defineCheck(def18, (ctx) => {
   const blocks = extractJsonLd(ctx.raw.body);
   if (blocks.length === 0) {
-    return makeResult(def17, EStatus.FAIL, "no JSON-LD found in the served HTML", {
+    return makeResult(def18, EStatus.FAIL, "no JSON-LD found in the served HTML", {
       fix: "add schema.org JSON-LD to the HTML the server returns. Schema injected client-side by JS is invisible to non-JS AI crawlers.",
       impact: ELevel.HIGH,
       effort: ELevel.MEDIUM,
@@ -2864,18 +2426,18 @@ var jsonLdCheck = defineCheck(def17, (ctx) => {
     });
   }
   const types = jsonLdTypes(blocks);
-  const hasIdentity = types.some((t2) => IDENTITY_TYPES.has(t2));
-  const hasContent = types.some((t2) => CONTENT_TYPES.has(t2));
+  const hasIdentity = types.some((t) => IDENTITY_TYPES.has(t));
+  const hasContent = types.some((t) => CONTENT_TYPES.has(t));
   const score = 0.5 + (hasIdentity ? 0.25 : 0) + (hasContent ? 0.25 : 0);
   const evidence = { blocks: blocks.length, types, hasIdentity, hasContent };
   if (score >= 0.75) {
-    return makeResult(def17, EStatus.PASS, "JSON-LD describes identity and/or content", {
+    return makeResult(def18, EStatus.PASS, "JSON-LD describes identity and/or content", {
       score,
       evidence
     });
   }
   const missing = !hasIdentity && !hasContent ? "no identity (Organization/WebSite/Person) or content (Article/Product/FAQ…) types" : !hasIdentity ? "no identity type (Organization/WebSite/Person)" : "no content type (Article/Product/FAQPage/HowTo…)";
-  return makeResult(def17, EStatus.WARN, `JSON-LD present but ${missing}`, {
+  return makeResult(def18, EStatus.WARN, `JSON-LD present but ${missing}`, {
     score,
     fix: "add identity (Organization/WebSite/Person) and content (Article/Product/FAQPage…) schema so AI crawlers can model the page.",
     impact: ELevel.MEDIUM,
@@ -2885,7 +2447,7 @@ var jsonLdCheck = defineCheck(def17, (ctx) => {
 });
 
 // packages/scanner/src/checks/structured-data/meta-basics.ts
-var def18 = {
+var def19 = {
   id: "structured.meta-basics",
   category: ECategory.STRUCTURED_DATA,
   weight: 4,
@@ -2895,7 +2457,7 @@ var TITLE_MIN = 10;
 var TITLE_MAX = 70;
 var DESC_MIN = 50;
 var DESC_MAX = 160;
-var metaBasicsCheck = defineCheck(def18, (ctx) => {
+var metaBasicsCheck = defineCheck(def19, (ctx) => {
   const html = ctx.raw.body;
   const tags = extractMetaTags(html);
   const title = extractTitle(html);
@@ -2925,13 +2487,13 @@ var metaBasicsCheck = defineCheck(def18, (ctx) => {
   const score = Math.max(0, (3 - issues.length) / 3);
   const evidence = { titleLength: titleLen, descriptionLength: descLen, canonical };
   if (issues.length === 0) {
-    return makeResult(def18, EStatus.PASS, "title, description and canonical are all healthy", {
+    return makeResult(def19, EStatus.PASS, "title, description and canonical are all healthy", {
       score,
       evidence
     });
   }
   const status = issues.length >= 2 ? EStatus.FAIL : EStatus.WARN;
-  return makeResult(def18, status, issues.join("; "), {
+  return makeResult(def19, status, issues.join("; "), {
     score,
     fix: 'set a 10–70 char <title>, a 50–160 char meta description, and an absolute same-host <link rel="canonical">.',
     impact: issues.length >= 2 ? ELevel.HIGH : ELevel.MEDIUM,
@@ -2957,14 +2519,14 @@ function checkCanonical(canonical, finalUrl) {
 }
 
 // packages/scanner/src/checks/structured-data/open-graph.ts
-var def19 = {
+var def20 = {
   id: "structured.open-graph",
   category: ECategory.STRUCTURED_DATA,
   weight: 2,
   title: "Open Graph metadata"
 };
 var SIGNALS = ["og:title", "og:description", "og:image", "og:url", "twitter:card"];
-var openGraphCheck = defineCheck(def19, (ctx) => {
+var openGraphCheck = defineCheck(def20, (ctx) => {
   const tags = extractMetaTags(ctx.raw.body);
   const present = SIGNALS.filter((key) => {
     const value = metaContent(tags, key);
@@ -2974,13 +2536,13 @@ var openGraphCheck = defineCheck(def19, (ctx) => {
   const score = present.length / SIGNALS.length;
   const evidence = { present, missing };
   if (present.length >= 4) {
-    return makeResult(def19, EStatus.PASS, "core Open Graph signals are present", {
+    return makeResult(def20, EStatus.PASS, "core Open Graph signals are present", {
       score,
       evidence
     });
   }
   const status = present.length >= 2 ? EStatus.WARN : EStatus.FAIL;
-  return makeResult(def19, status, `missing Open Graph signals: ${missing.join(", ")}`, {
+  return makeResult(def20, status, `missing Open Graph signals: ${missing.join(", ")}`, {
     score,
     fix: "add og:title, og:description, og:image, og:url and twitter:card so share surfaces and AI summaries render correctly.",
     impact: present.length >= 2 ? "low" : "medium",
@@ -2990,51 +2552,51 @@ var openGraphCheck = defineCheck(def19, (ctx) => {
 });
 
 // packages/scanner/src/checks/structured-data/author-eeat.ts
-var def20 = {
+var def21 = {
   id: "structured.author-eeat",
   category: ECategory.STRUCTURED_DATA,
   weight: 2,
   title: "Author & E-E-A-T signals"
 };
 var ARTICLE_TYPES = new Set(["Article", "BlogPosting", "NewsArticle"]);
-var authorEeatCheck = defineCheck(def20, (ctx) => {
+var authorEeatCheck = defineCheck(def21, (ctx) => {
   const blocks = extractJsonLd(ctx.raw.body);
   const nodes = flatten(blocks);
   const metaAuthor = hasMetaAuthor(ctx.raw.body);
-  const articleNodes = nodes.filter((n2) => nodeHasType(n2, ARTICLE_TYPES));
+  const articleNodes = nodes.filter((n) => nodeHasType(n, ARTICLE_TYPES));
   if (articleNodes.length > 0) {
     const hasAuthor = articleNodes.some(hasAuthorName) || metaAuthor;
-    const hasDate = articleNodes.some((n2) => hasNonEmpty(n2, "datePublished"));
-    const evidence2 = { mode: "article", hasAuthor, hasDate, metaAuthor };
+    const hasDate = articleNodes.some((n) => hasNonEmpty(n, "datePublished"));
+    const evidence = { mode: "article", hasAuthor, hasDate, metaAuthor };
     if (hasAuthor && hasDate) {
-      return makeResult(def20, EStatus.PASS, "article declares author and publish date", {
-        evidence: evidence2
+      return makeResult(def21, EStatus.PASS, "article declares author and publish date", {
+        evidence
       });
     }
     if (hasAuthor || hasDate) {
-      return makeResult(def20, EStatus.WARN, hasAuthor ? "article is missing datePublished" : "article is missing an author", {
+      return makeResult(def21, EStatus.WARN, hasAuthor ? "article is missing datePublished" : "article is missing an author", {
         score: 0.5,
         fix: "add both author (with name) and datePublished to the article JSON-LD for E-E-A-T attribution.",
         impact: ELevel.MEDIUM,
         effort: ELevel.LOW,
-        evidence: evidence2
+        evidence
       });
     }
-    return makeResult(def20, EStatus.FAIL, "article has no author or publish date", {
+    return makeResult(def21, EStatus.FAIL, "article has no author or publish date", {
       fix: "add author (with name) and datePublished to the article JSON-LD so AI crawlers can attribute the content.",
       impact: ELevel.MEDIUM,
       effort: ELevel.LOW,
-      evidence: evidence2
-    });
-  }
-  const orgWithIdentity = nodes.some((n2) => nodeHasType(n2, new Set(["Organization"])) && (hasNonEmpty(n2, "logo") || hasNonEmpty(n2, "sameAs")));
-  const evidence = { mode: "entity", orgWithIdentity, metaAuthor };
-  if (orgWithIdentity) {
-    return makeResult(def20, EStatus.PASS, "Organization declares logo / sameAs identity", {
       evidence
     });
   }
-  return makeResult(def20, EStatus.WARN, "no entity-identity signals (E-E-A-T)", {
+  const orgWithIdentity = nodes.some((n) => nodeHasType(n, new Set(["Organization"])) && (hasNonEmpty(n, "logo") || hasNonEmpty(n, "sameAs")));
+  const evidence = { mode: "entity", orgWithIdentity, metaAuthor };
+  if (orgWithIdentity) {
+    return makeResult(def21, EStatus.PASS, "Organization declares logo / sameAs identity", {
+      evidence
+    });
+  }
+  return makeResult(def21, EStatus.WARN, "no entity-identity signals (E-E-A-T)", {
     score: 0.5,
     fix: "add an Organization with logo and sameAs links (or author markup) to establish E-E-A-T.",
     impact: ELevel.LOW,
@@ -3061,12 +2623,12 @@ function flatten(blocks) {
   return out;
 }
 function nodeHasType(node, types) {
-  const t2 = node["@type"];
-  if (typeof t2 === "string") {
-    return types.has(t2);
+  const t = node["@type"];
+  if (typeof t === "string") {
+    return types.has(t);
   }
-  if (Array.isArray(t2)) {
-    return t2.some((x) => typeof x === "string" && types.has(x));
+  if (Array.isArray(t)) {
+    return t.some((x) => typeof x === "string" && types.has(x));
   }
   return false;
 }
@@ -3098,23 +2660,94 @@ function hasMetaAuthor(html) {
   return value !== undefined && value.trim().length > 0;
 }
 
+// packages/scanner/src/checks/structured-data/contact-details.ts
+var def22 = {
+  id: "structured.contact-details",
+  category: ECategory.STRUCTURED_DATA,
+  weight: 1,
+  title: "Contact details are machine-readable",
+  scope: ECheckScope.SITE
+};
+var CONTACT_KEYS = ["contactPoint", "email", "telephone", "address"];
+var CONTACT_PATH_RE = /\/contact(?:[-/._]|$)/i;
+var CONTACT_TEXT_RE = /^contact(\s+us)?$/i;
+var FIX2 = "Add a visible email, phone number or postal address (a mailto: or tel: link, or an <address> element) and mirror it in Organization JSON-LD as contactPoint, email or telephone, so assistants can answer how to reach you.";
+var contactDetailsCheck = defineCheck(def22, (ctx) => {
+  const html = ctx.raw.body;
+  const anchors = extractAnchors(html);
+  const jsonLdKeys = collectContactKeys(extractJsonLd(html));
+  const mailto = anchors.some((a) => /^mailto:/i.test(a.href));
+  const tel = anchors.some((a) => /^tel:/i.test(a.href));
+  const addressElement = countTag(html, "address") > 0;
+  const contactLink = anchors.some((a) => CONTACT_PATH_RE.test(pathOf(a.href)) || CONTACT_TEXT_RE.test(a.text));
+  const evidence = { jsonLdKeys, mailto, tel, addressElement, contactLink };
+  const exposed = [
+    ...jsonLdKeys.map((key) => `JSON-LD ${key}`),
+    ...mailto ? ["mailto link"] : [],
+    ...tel ? ["tel link"] : [],
+    ...addressElement ? ["<address> element"] : []
+  ];
+  if (exposed.length > 0) {
+    return makeResult(def22, EStatus.PASS, `contact details are exposed (${exposed.join(", ")})`, {
+      score: 1,
+      evidence
+    });
+  }
+  if (contactLink) {
+    return makeResult(def22, EStatus.WARN, "only a link to a contact page; no email, phone or address is machine-readable on this page", { score: 0.5, fix: FIX2, impact: ELevel.LOW, effort: ELevel.LOW, evidence });
+  }
+  return makeResult(def22, EStatus.WARN, "no contact details or contact page link found", {
+    score: 0,
+    fix: FIX2,
+    impact: ELevel.MEDIUM,
+    effort: ELevel.LOW,
+    evidence
+  });
+});
+function collectContactKeys(blocks) {
+  const found = new Set;
+  const visit = (node) => {
+    if (Array.isArray(node)) {
+      node.forEach(visit);
+      return;
+    }
+    if (node && typeof node === "object") {
+      for (const [key, value] of Object.entries(node)) {
+        if (CONTACT_KEYS.includes(key)) {
+          found.add(key);
+        }
+        visit(value);
+      }
+    }
+  };
+  blocks.forEach(visit);
+  return [...found];
+}
+function pathOf(href) {
+  try {
+    return new URL(href, "https://placeholder.invalid/").pathname;
+  } catch {
+    return href;
+  }
+}
+
 // packages/scanner/src/checks/structured-data/lang-hreflang.ts
-var def21 = {
+var def23 = {
   id: "structured.lang",
   category: ECategory.STRUCTURED_DATA,
   weight: 1,
   title: "Language declaration"
 };
-var langHreflangCheck = defineCheck(def21, (ctx) => {
+var langHreflangCheck = defineCheck(def23, (ctx) => {
   const lang = extractHtmlLangAttr(ctx.raw.body);
   const hreflang = hasHreflang(ctx.raw.body);
   const evidence = { lang, hreflang };
   if (lang !== null && lang.length > 0) {
-    const detail2 = hreflang ? `content language declared (lang="${lang}"); hreflang alternates present` : `content language declared (lang="${lang}")`;
-    return makeResult(def21, EStatus.PASS, detail2, { evidence });
+    const detail = hreflang ? `content language declared (lang="${lang}"); hreflang alternates present` : `content language declared (lang="${lang}")`;
+    return makeResult(def23, EStatus.PASS, detail, { evidence });
   }
   const detail = hreflang ? "<html lang> attribute is missing; hreflang alternates present" : "<html lang> attribute is missing";
-  return makeResult(def21, EStatus.WARN, detail, {
+  return makeResult(def23, EStatus.WARN, detail, {
     score: 0.25,
     fix: 'add a <html lang="…"> attribute so crawlers and LLMs know the content language.',
     impact: ELevel.LOW,
@@ -3129,111 +2762,112 @@ var structuredDataChecks = [
   metaBasicsCheck,
   openGraphCheck,
   authorEeatCheck,
+  contactDetailsCheck,
   langHreflangCheck
 ];
 
 // packages/scanner/src/checks/trust/https.ts
-var def22 = {
+var def24 = {
   id: "trust.https",
   category: ECategory.TRUST,
   weight: 3,
   title: "Site is served over a valid HTTPS connection",
   scope: ECheckScope.SITE
 };
-var DOCS10 = "https://developers.google.com/search/docs/crawling-indexing/https";
-var httpsCheck = defineCheck(def22, (ctx) => {
+var DOCS11 = "https://developers.google.com/search/docs/crawling-indexing/https";
+var httpsCheck = defineCheck(def24, (ctx) => {
   const { finalUrl, tls } = ctx.raw;
   if (tls?.valid === false) {
-    return makeResult(def22, EStatus.FAIL, "TLS certificate is invalid; crawlers reject the connection.", {
+    return makeResult(def24, EStatus.FAIL, "TLS certificate is invalid; crawlers reject the connection.", {
       evidence: { finalUrl, tlsError: tls.error },
       fix: "Install a valid certificate (correct chain, hostname, and not expired). AI crawlers abort on TLS errors.",
       impact: ELevel.HIGH,
       effort: ELevel.MEDIUM,
-      docsUrl: DOCS10
+      docsUrl: DOCS11
     });
   }
   if (!finalUrl.startsWith("https://")) {
-    return makeResult(def22, EStatus.FAIL, "Final URL is served over plain HTTP, not HTTPS.", {
+    return makeResult(def24, EStatus.FAIL, "Final URL is served over plain HTTP, not HTTPS.", {
       evidence: { finalUrl },
       fix: "Serve the site over HTTPS and redirect HTTP to HTTPS. AI crawlers and search engines down-rank or skip insecure pages.",
       impact: ELevel.HIGH,
       effort: ELevel.MEDIUM,
-      docsUrl: DOCS10
+      docsUrl: DOCS11
     });
   }
-  return makeResult(def22, EStatus.PASS, "Site is served over a valid HTTPS connection.", {
+  return makeResult(def24, EStatus.PASS, "Site is served over a valid HTTPS connection.", {
     evidence: { finalUrl, tlsValid: tls?.valid ?? true },
-    docsUrl: DOCS10
+    docsUrl: DOCS11
   });
 });
 
 // packages/scanner/src/checks/trust/hsts.ts
-var def23 = {
+var def25 = {
   id: "trust.hsts",
   category: ECategory.TRUST,
   weight: 1,
   title: "Strict-Transport-Security header is present",
   scope: ECheckScope.SITE
 };
-var DOCS11 = "https://developer.mozilla.org/docs/Web/HTTP/Headers/Strict-Transport-Security";
+var DOCS12 = "https://developer.mozilla.org/docs/Web/HTTP/Headers/Strict-Transport-Security";
 var MIN_MAX_AGE = 31536000;
-var hstsCheck = defineCheck(def23, (ctx) => {
+var hstsCheck = defineCheck(def25, (ctx) => {
   const value = ctx.raw.headers["strict-transport-security"];
   if (value === undefined) {
-    return makeResult(def23, EStatus.WARN, "No Strict-Transport-Security header.", {
+    return makeResult(def25, EStatus.WARN, "No Strict-Transport-Security header.", {
       evidence: { present: false },
       fix: "Add a Strict-Transport-Security header (e.g. max-age=31536000; includeSubDomains) to enforce HTTPS on every request.",
       impact: ELevel.LOW,
       effort: ELevel.LOW,
-      docsUrl: DOCS11
+      docsUrl: DOCS12
     });
   }
   const maxAgeMatch = /max-age\s*=\s*(\d+)/i.exec(value);
   const maxAge = maxAgeMatch ? Number(maxAgeMatch[1]) : undefined;
   const weak = maxAge !== undefined && maxAge < MIN_MAX_AGE;
   const detail = weak ? `HSTS present but max-age (${maxAge}s) is below the recommended ${MIN_MAX_AGE}s.` : "Strict-Transport-Security header is present.";
-  return makeResult(def23, EStatus.PASS, detail, {
+  return makeResult(def25, EStatus.PASS, detail, {
     evidence: { value, maxAge },
-    docsUrl: DOCS11
+    docsUrl: DOCS12
   });
 });
 
 // packages/scanner/src/checks/trust/mixed-content.ts
-var def24 = {
+var def26 = {
   id: "trust.mixed-content",
   category: ECategory.TRUST,
   weight: 1,
   title: "No insecure (http://) sub-resources on an HTTPS page"
 };
-var DOCS12 = "https://developer.mozilla.org/docs/Web/Security/Mixed_content";
+var DOCS13 = "https://developer.mozilla.org/docs/Web/Security/Mixed_content";
 var MIXED_RE = /<(?:script|img|link|iframe)\b[^>]*?\b(?:src|href)\s*=\s*["'](http:\/\/[^"']+)["']/gi;
-var mixedContentCheck = defineCheck(def24, (ctx) => {
+var mixedContentCheck = defineCheck(def26, (ctx) => {
   const { finalUrl, body } = ctx.raw;
   if (!finalUrl.startsWith("https://")) {
-    return makeResult(def24, EStatus.INFO, "Page is HTTP; mixed-content check is not applicable.", {
+    return makeResult(def26, EStatus.INFO, "Page is HTTP; mixed-content check is not applicable.", {
       evidence: { finalUrl },
-      docsUrl: DOCS12
+      docsUrl: DOCS13
     });
   }
   const hits = [];
-  let m2;
-  while ((m2 = MIXED_RE.exec(body)) !== null) {
-    if (m2[1] !== undefined) {
-      hits.push(m2[1]);
+  let m;
+  while ((m = MIXED_RE.exec(body)) !== null) {
+    if (m[1] !== undefined) {
+      hits.push(m[1]);
     }
   }
   if (hits.length > 0) {
-    return makeResult(def24, EStatus.WARN, `Found ${hits.length} insecure http:// sub-resource(s) on an HTTPS page.`, {
+    return makeResult(def26, EStatus.WARN, `Found ${hits.length} insecure http:// sub-resource(s) on an HTTPS page.`, {
       evidence: { count: hits.length, examples: hits.slice(0, 3) },
       fix: "Load every sub-resource (scripts, images, stylesheets, iframes) over https://. Browsers block mixed content and it signals a neglected site.",
       impact: ELevel.MEDIUM,
       effort: ELevel.LOW,
-      docsUrl: DOCS12
+      docsUrl: DOCS13
     });
   }
-  return makeResult(def24, EStatus.PASS, "No insecure http:// sub-resources detected.", {
+  return makeResult(def26, EStatus.PASS, "No insecure http:// sub-resources detected.", {
     evidence: { count: 0 },
-    docsUrl: DOCS12
+    docsUrl: DOCS13
   });
 });
 
@@ -3241,51 +2875,51 @@ var mixedContentCheck = defineCheck(def24, (ctx) => {
 var trustChecks = [httpsCheck, hstsCheck, mixedContentCheck];
 
 // packages/scanner/src/checks/geo/content-depth.ts
-var def25 = {
+var def27 = {
   id: "geo.content-depth",
   category: ECategory.GEO_CONTENT,
   weight: 3,
   title: "Page has enough content to be cited by AI answer engines"
 };
-var DOCS13 = "https://arxiv.org/abs/2311.09735";
-var contentDepthCheck = defineCheck(def25, (ctx) => {
+var DOCS14 = "https://arxiv.org/abs/2311.09735";
+var contentDepthCheck = defineCheck(def27, (ctx) => {
   const html = ctx.raw.body;
   const words = wordCount(htmlToText(html));
   if (words >= 800) {
-    return makeResult(def25, EStatus.PASS, `Page has ${words} words — substantial enough for AI citation.`, {
+    return makeResult(def27, EStatus.PASS, `Page has ${words} words — substantial enough for AI citation.`, {
       evidence: { wordCount: words },
-      docsUrl: DOCS13
+      docsUrl: DOCS14
     });
   }
   if (words >= 300) {
-    return makeResult(def25, EStatus.WARN, `Page has ${words} words — thin for AI citation; sub-800-word pages are cited far less.`, {
+    return makeResult(def27, EStatus.WARN, `Page has ${words} words — thin for AI citation; sub-800-word pages are cited far less.`, {
       evidence: { wordCount: words },
       fix: "Expand the page past ~800 words of substantive, on-topic content. Generative engines disproportionately cite deeper pages.",
       impact: ELevel.MEDIUM,
       effort: ELevel.MEDIUM,
       score: 0.6,
-      docsUrl: DOCS13
+      docsUrl: DOCS14
     });
   }
-  return makeResult(def25, EStatus.FAIL, `Page has only ${words} words — too thin to be cited by AI answer engines.`, {
+  return makeResult(def27, EStatus.FAIL, `Page has only ${words} words — too thin to be cited by AI answer engines.`, {
     evidence: { wordCount: words },
     fix: "Add real, substantive content (aim for 800+ words). Pages under 300 words are rarely surfaced or cited by generative search.",
     impact: ELevel.HIGH,
     effort: ELevel.MEDIUM,
-    docsUrl: DOCS13
+    docsUrl: DOCS14
   });
 });
 
 // packages/scanner/src/checks/geo/headings-structure.ts
-var def26 = {
+var def28 = {
   id: "geo.headings",
   category: ECategory.GEO_CONTENT,
   weight: 2,
   title: "Page uses a clear heading hierarchy"
 };
-var DOCS14 = "https://arxiv.org/abs/2311.09735";
+var DOCS15 = "https://arxiv.org/abs/2311.09735";
 var WORDS_PER_HEADING = 250;
-var headingsStructureCheck = defineCheck(def26, (ctx) => {
+var headingsStructureCheck = defineCheck(def28, (ctx) => {
   const html = ctx.raw.body;
   const words = wordCount(htmlToText(html));
   const h1 = countTag(html, "h1");
@@ -3299,53 +2933,53 @@ var headingsStructureCheck = defineCheck(def26, (ctx) => {
   const score = signals / 3;
   const evidence = { h1, h2, h3, wordCount: words, hasSingleH1, hasEnoughH2, denseEnough };
   if (signals === 3) {
-    return makeResult(def26, EStatus.PASS, "Page has a clear heading hierarchy.", {
+    return makeResult(def28, EStatus.PASS, "Page has a clear heading hierarchy.", {
       evidence,
-      docsUrl: DOCS14
+      docsUrl: DOCS15
     });
   }
   if (signals === 2) {
-    return makeResult(def26, EStatus.WARN, "Heading hierarchy is partly weak; AI engines chunk content by headings.", {
+    return makeResult(def28, EStatus.WARN, "Heading hierarchy is partly weak; AI engines chunk content by headings.", {
       evidence,
       fix: "Use exactly one <h1>, at least two <h2> sections, and roughly one heading per 250 words to make content easy to chunk and cite.",
       impact: ELevel.MEDIUM,
       effort: ELevel.LOW,
       score,
-      docsUrl: DOCS14
+      docsUrl: DOCS15
     });
   }
-  return makeResult(def26, EStatus.FAIL, "Page lacks a usable heading hierarchy for AI chunking.", {
+  return makeResult(def28, EStatus.FAIL, "Page lacks a usable heading hierarchy for AI chunking.", {
     evidence,
     fix: "Add a single <h1>, multiple <h2> section headings, and enough sub-headings so generative engines can segment and cite the page.",
     impact: ELevel.MEDIUM,
     effort: ELevel.LOW,
     score,
-    docsUrl: DOCS14
+    docsUrl: DOCS15
   });
 });
 
 // packages/scanner/src/checks/geo/statistics-citations.ts
-var def27 = {
+var def29 = {
   id: "geo.statistics",
   category: ECategory.GEO_CONTENT,
   weight: 2,
   title: "Content includes statistics, quotations, and external citations"
 };
-var DOCS15 = "https://arxiv.org/abs/2311.09735";
+var DOCS16 = "https://arxiv.org/abs/2311.09735";
 var STAT_RE = /\b\d+([.,]\d+)?\s*(%|percent|million|billion|k\b)/gi;
 var YEAR_RE = /\b(19|20)\d{2}\b/g;
 var QUOTED_SPAN_RE = /[“"]([^“”"]{41,})[”"]/g;
 var ANCHOR_RE = /<a\b[^>]*?\bhref\s*=\s*["'](https?:\/\/[^"']+)["']/gi;
-var statisticsCitationsCheck = defineCheck(def27, (ctx) => {
+var statisticsCitationsCheck = defineCheck(def29, (ctx) => {
   const html = ctx.raw.body;
   const text = htmlToText(html);
   const pageHost = safeHost(ctx.raw.finalUrl);
   const stats = (text.match(STAT_RE)?.length ?? 0) + (text.match(YEAR_RE)?.length ?? 0);
   const quotations = countTag(html, "blockquote") + countTag(html, "q") + (text.match(QUOTED_SPAN_RE)?.length ?? 0);
   let externalCitations = 0;
-  let m2;
-  while ((m2 = ANCHOR_RE.exec(html)) !== null) {
-    const linkHost = safeHost(m2[1] ?? "");
+  let m;
+  while ((m = ANCHOR_RE.exec(html)) !== null) {
+    const linkHost = safeHost(m[1] ?? "");
     if (linkHost !== null && linkHost !== pageHost) {
       externalCitations++;
     }
@@ -3358,28 +2992,28 @@ var statisticsCitationsCheck = defineCheck(def27, (ctx) => {
   const evidence = { statistics: stats, quotations, externalCitations, families };
   const detail = "Quotations lift visibility ~+41% and statistics ~+32% in generative answers (Aggarwal et al., KDD 2024).";
   if (families >= 2) {
-    return makeResult(def27, EStatus.PASS, `Content has ${families}/3 citation signals. ${detail}`, {
+    return makeResult(def29, EStatus.PASS, `Content has ${families}/3 citation signals. ${detail}`, {
       evidence,
-      docsUrl: DOCS15
+      docsUrl: DOCS16
     });
   }
   if (families === 1) {
-    return makeResult(def27, EStatus.WARN, `Content has only 1/3 citation signals. ${detail}`, {
+    return makeResult(def29, EStatus.WARN, `Content has only 1/3 citation signals. ${detail}`, {
       evidence,
       fix: "Add concrete statistics, direct quotations, and links to authoritative external sources; these are the strongest GEO levers.",
       impact: ELevel.MEDIUM,
       effort: ELevel.MEDIUM,
       score,
-      docsUrl: DOCS15
+      docsUrl: DOCS16
     });
   }
-  return makeResult(def27, EStatus.WARN, `Content has no statistics, quotations, or external citations. ${detail}`, {
+  return makeResult(def29, EStatus.WARN, `Content has no statistics, quotations, or external citations. ${detail}`, {
     evidence,
     fix: "Add concrete statistics, direct quotations, and links to authoritative external sources; these are the strongest GEO levers.",
     impact: ELevel.MEDIUM,
     effort: ELevel.MEDIUM,
     score: 0.25,
-    docsUrl: DOCS15
+    docsUrl: DOCS16
   });
 });
 function safeHost(url) {
@@ -3391,65 +3025,65 @@ function safeHost(url) {
 }
 
 // packages/scanner/src/checks/geo/content-noise.ts
-var def28 = {
+var def30 = {
   id: "geo.content-noise",
   category: ECategory.GEO_CONTENT,
   weight: 2,
   title: "Main content outweighs navigation/chrome"
 };
-var DOCS16 = "https://arxiv.org/abs/2311.09735";
-var contentNoiseCheck = defineCheck(def28, (ctx) => {
+var DOCS17 = "https://arxiv.org/abs/2311.09735";
+var contentNoiseCheck = defineCheck(def30, (ctx) => {
   const html = ctx.raw.body;
   const totalWords = wordCount(htmlToText(html));
   const mains = tagTextContents(html, "main");
   const articles = tagTextContents(html, "article");
   const region = mains[0] ?? articles[0];
   if (region === undefined) {
-    return makeResult(def28, EStatus.INFO, "No <main> or <article> — cannot measure content-to-noise ratio. Add semantic <main>.", {
+    return makeResult(def30, EStatus.INFO, "No <main> or <article> — cannot measure content-to-noise ratio. Add semantic <main>.", {
       evidence: { hasMain: false, hasArticle: false, totalWords },
       fix: "Wrap the primary content in a semantic <main> or <article> so crawlers (and this check) can separate content from chrome.",
       impact: ELevel.LOW,
       effort: ELevel.LOW,
       score: 0.5,
-      docsUrl: DOCS16
+      docsUrl: DOCS17
     });
   }
   const mainWords = wordCount(region);
   const ratio = totalWords > 0 ? mainWords / totalWords : 0;
   const evidence = { mainWords, totalWords, ratio: Number(ratio.toFixed(2)) };
   if (ratio >= 0.5) {
-    return makeResult(def28, EStatus.PASS, "Main content clearly outweighs navigation and chrome.", {
+    return makeResult(def30, EStatus.PASS, "Main content clearly outweighs navigation and chrome.", {
       evidence,
-      docsUrl: DOCS16
+      docsUrl: DOCS17
     });
   }
   if (ratio >= 0.25) {
-    return makeResult(def28, EStatus.WARN, "Roughly half the page is chrome; main content is diluted.", {
+    return makeResult(def30, EStatus.WARN, "Roughly half the page is chrome; main content is diluted.", {
       evidence,
       fix: "Trim boilerplate (nav, sidebars, footers) or expand the <main> content so the primary content dominates the page.",
       impact: ELevel.MEDIUM,
       effort: ELevel.MEDIUM,
-      docsUrl: DOCS16
+      docsUrl: DOCS17
     });
   }
-  return makeResult(def28, EStatus.FAIL, "Content drowned in chrome; main content is a small fraction of the page.", {
+  return makeResult(def30, EStatus.FAIL, "Content drowned in chrome; main content is a small fraction of the page.", {
     evidence,
     fix: "Restructure so the <main>/<article> content dominates. Crawlers may treat a chrome-heavy page as low-value.",
     impact: ELevel.MEDIUM,
     effort: ELevel.MEDIUM,
-    docsUrl: DOCS16
+    docsUrl: DOCS17
   });
 });
 
 // packages/scanner/src/checks/geo/freshness.ts
 var STALE_MONTHS = 18;
-var def29 = {
+var def31 = {
   id: "geo.freshness",
   category: ECategory.GEO_CONTENT,
   weight: 1,
   title: "Machine-readable freshness signals"
 };
-var freshness = defineCheck(def29, (ctx) => {
+var freshness = defineCheck(def31, (ctx) => {
   const dates = [];
   const visit = (node) => {
     if (Array.isArray(node)) {
@@ -3471,9 +3105,9 @@ var freshness = defineCheck(def29, (ctx) => {
   if (lastModified !== undefined) {
     dates.push(lastModified);
   }
-  const parsed = dates.map((d) => new Date(d).getTime()).filter((t2) => !Number.isNaN(t2));
+  const parsed = dates.map((d) => new Date(d).getTime()).filter((t) => !Number.isNaN(t));
   if (parsed.length === 0) {
-    return makeResult(def29, EStatus.WARN, "no machine-readable dates (JSON-LD datePublished/dateModified or Last-Modified header)", {
+    return makeResult(def31, EStatus.WARN, "no machine-readable dates (JSON-LD datePublished/dateModified or Last-Modified header)", {
       score: 0.5,
       fix: "Add datePublished and dateModified to your JSON-LD (or send a Last-Modified header) so engines can judge freshness.",
       impact: ELevel.LOW,
@@ -3485,11 +3119,11 @@ var freshness = defineCheck(def29, (ctx) => {
   const ageMonths = (Date.now() - newest) / (1000 * 60 * 60 * 24 * 30);
   const evidence = { newest: new Date(newest).toISOString().slice(0, 10), sources: parsed.length };
   if (ageMonths <= STALE_MONTHS) {
-    return makeResult(def29, EStatus.PASS, `freshness signals present (newest: ${evidence.newest})`, {
+    return makeResult(def31, EStatus.PASS, `freshness signals present (newest: ${evidence.newest})`, {
       evidence
     });
   }
-  return makeResult(def29, EStatus.WARN, `newest declared date is ${evidence.newest} — stale content is cited less by generative engines`, {
+  return makeResult(def31, EStatus.WARN, `newest declared date is ${evidence.newest} — stale content is cited less by generative engines`, {
     score: 0.5,
     fix: "Refresh the content and update dateModified — recently-updated pages earn measurably more AI citations.",
     impact: ELevel.LOW,
@@ -3499,20 +3133,20 @@ var freshness = defineCheck(def29, (ctx) => {
 });
 
 // packages/scanner/src/checks/geo/extractability.ts
-var def30 = {
+var def32 = {
   id: "geo.extractability",
   category: ECategory.GEO_CONTENT,
   weight: 2,
   title: "Content is structured for AI extraction"
 };
-var DOCS17 = "https://arxiv.org/abs/2311.09735";
+var DOCS18 = "https://arxiv.org/abs/2311.09735";
 var QUESTION_HEADING_RE = /<h[2-4][^>]*>[^<]*\?[^<]*<\/h[2-4]>/gi;
 var MIN_WORDS = 120;
-var extractabilityCheck = defineCheck(def30, (ctx) => {
+var extractabilityCheck = defineCheck(def32, (ctx) => {
   const html = ctx.raw.body;
   const words = wordCount(htmlToText(html));
   if (words < MIN_WORDS) {
-    return makeResult(def30, EStatus.INFO, "too little text to judge extractable structure — see content depth instead", { evidence: { wordCount: words } });
+    return makeResult(def32, EStatus.INFO, "too little text to judge extractable structure — see content depth instead", { evidence: { wordCount: words } });
   }
   const tables = countTag(html, "table");
   const lists = countTag(html, "ul") + countTag(html, "ol");
@@ -3525,25 +3159,82 @@ var extractabilityCheck = defineCheck(def30, (ctx) => {
   const score = formats / 3;
   const evidence = { tables, lists, definitionLists, questionHeadings, wordCount: words };
   if (formats >= 2) {
-    return makeResult(def30, EStatus.PASS, `Content offers ${formats}/3 extractable formats (tables, lists, Q&A headings) — easy for generative engines to quote.`, { evidence, score, docsUrl: DOCS17 });
+    return makeResult(def32, EStatus.PASS, `Content offers ${formats}/3 extractable formats (tables, lists, Q&A headings) — easy for generative engines to quote.`, { evidence, score, docsUrl: DOCS18 });
   }
   if (formats === 1) {
-    return makeResult(def30, EStatus.WARN, "Content offers only 1/3 extractable formats — AI engines favor tables, lists and Q&A-shaped sections when composing answers.", {
+    return makeResult(def32, EStatus.WARN, "Content offers only 1/3 extractable formats — AI engines favor tables, lists and Q&A-shaped sections when composing answers.", {
       evidence,
       fix: "Structure key facts as data tables or lists and add question-shaped headings with self-contained answers (Q&A / FAQ sections).",
       impact: ELevel.MEDIUM,
       effort: ELevel.LOW,
       score,
-      docsUrl: DOCS17
+      docsUrl: DOCS18
     });
   }
-  return makeResult(def30, EStatus.WARN, "Content is wall-of-text: no tables, lists or Q&A-shaped sections for generative engines to lift.", {
+  return makeResult(def32, EStatus.WARN, "Content is wall-of-text: no tables, lists or Q&A-shaped sections for generative engines to lift.", {
     evidence,
     fix: "Break prose into lists and tables and add Q&A-style headings — extractable passages are what AI answers actually quote.",
     impact: ELevel.MEDIUM,
     effort: ELevel.MEDIUM,
     score: 0.25,
-    docsUrl: DOCS17
+    docsUrl: DOCS18
+  });
+});
+
+// packages/scanner/src/checks/geo/link-text.ts
+var def33 = {
+  id: "geo.link-text",
+  category: ECategory.GEO_CONTENT,
+  weight: 1,
+  title: "Links say where they go",
+  scope: ECheckScope.PAGE
+};
+var MIN_LINKS = 5;
+var MIN_WEAK = 3;
+var MAX_SHARE = 0.1;
+var MAX_EXAMPLES = 5;
+var IGNORED_HREF_RE = /^(?:#|javascript:|mailto:|tel:)/i;
+var TRAILING_PUNCTUATION_RE = /[\s.,;:!?…→»›>]+$/;
+var GENERIC_TEXTS = new Set([
+  "click here",
+  "here",
+  "read more",
+  "learn more",
+  "more",
+  "this",
+  "this link",
+  "link",
+  "continue",
+  "details",
+  "more info",
+  "find out more",
+  "see more"
+]);
+var linkTextCheck = defineCheck(def33, (ctx) => {
+  const considered = extractAnchors(ctx.raw.body).filter((a) => a.href.length > 0 && !IGNORED_HREF_RE.test(a.href));
+  const generic = considered.filter((a) => GENERIC_TEXTS.has(a.text.toLowerCase().replace(TRAILING_PUNCTUATION_RE, "")));
+  const unlabeled = considered.filter((a) => a.text.length === 0 && a.label.length === 0);
+  const weakLinks = [...generic, ...unlabeled];
+  const weak = weakLinks.length;
+  const share = considered.length === 0 ? 0 : weak / considered.length;
+  const evidence = {
+    considered: considered.length,
+    generic: generic.length,
+    unlabeled: unlabeled.length,
+    examples: weakLinks.slice(0, MAX_EXAMPLES).map((a) => ({ href: a.href, text: a.text }))
+  };
+  if (considered.length < MIN_LINKS) {
+    return makeResult(def33, EStatus.PASS, `too few links to judge link text (${considered.length})`, { score: 1, evidence });
+  }
+  if (weak < MIN_WEAK || share < MAX_SHARE) {
+    return makeResult(def33, EStatus.PASS, `${weak} of ${considered.length} links use generic or empty text`, { score: 1, evidence });
+  }
+  return makeResult(def33, EStatus.WARN, `${weak} of ${considered.length} links use generic or empty text (${Math.round(share * 100)}%)`, {
+    score: Math.max(0.25, 1 - share),
+    fix: 'Rewrite generic link text such as "read more" or "click here" so it names the destination, and give icon-only links an aria-label, so crawlers and agents know what each link points to.',
+    impact: ELevel.LOW,
+    effort: ELevel.LOW,
+    evidence
   });
 });
 
@@ -3554,55 +3245,56 @@ var geoChecks = [
   statisticsCitationsCheck,
   contentNoiseCheck,
   freshness,
-  extractabilityCheck
+  extractabilityCheck,
+  linkTextCheck
 ];
 
 // packages/scanner/src/checks/llms-txt.ts
-var def31 = {
+var def34 = {
   id: "llms-txt.present",
   category: ECategory.CRAWLER_ACCESS,
   weight: 0,
   title: "llms.txt presence (informational)",
   scope: ECheckScope.SITE
 };
-var DOCS18 = "https://llmstxt.org";
-var llmsTxtCheck = defineCheck(def31, async (ctx) => {
+var DOCS19 = "https://llmstxt.org";
+var llmsTxtCheck = defineCheck(def34, async (ctx) => {
   const llmsUrl = `${originOf(ctx.raw.finalUrl)}/llms.txt`;
   const res = await ctx.fetchCached(llmsUrl);
   const body = res.body.trim();
   const present = res.error === undefined && res.status === 200 && body.length > 0 && !body.startsWith("<");
   if (present) {
-    return makeResult(def31, EStatus.INFO, "llms.txt present — optional signal consumed by some dev tools (Cursor, IDE agents), ignored by major AI crawlers.", {
+    return makeResult(def34, EStatus.INFO, "llms.txt present — optional signal consumed by some dev tools (Cursor, IDE agents), ignored by major AI crawlers.", {
       evidence: { url: llmsUrl, status: res.status, present: true },
       score: 1,
-      docsUrl: DOCS18
+      docsUrl: DOCS19
     });
   }
-  return makeResult(def31, EStatus.INFO, "no llms.txt — optional; not consumed by major AI providers, low priority.", {
+  return makeResult(def34, EStatus.INFO, "no llms.txt — optional; not consumed by major AI providers, low priority.", {
     evidence: { url: llmsUrl, status: res.status, present: false },
     score: 1,
-    docsUrl: DOCS18
+    docsUrl: DOCS19
   });
 });
 
 // packages/scanner/src/checks/content-signals.ts
-var def32 = {
+var def35 = {
   id: "content-signals.present",
   category: ECategory.CRAWLER_ACCESS,
   weight: 0,
   title: "Content Signals policy",
   scope: ECheckScope.SITE
 };
-var contentSignalsCheck = defineCheck(def32, async (ctx) => {
+var contentSignalsCheck = defineCheck(def35, async (ctx) => {
   const robots = await ctx.fetchCached(`${originOf(ctx.url)}/robots.txt`);
   if (!robots.ok) {
-    return makeResult(def32, EStatus.INFO, "no robots.txt — no Content Signals to read", {
+    return makeResult(def35, EStatus.INFO, "no robots.txt — no Content Signals to read", {
       evidence: { robotsStatus: robots.status }
     });
   }
   const lines = robots.body.split(/\r?\n/).filter((line) => /^\s*content-signal\s*:/i.test(line)).map((line) => line.trim());
   const detail = lines.length > 0 ? `declares Content Signals (${lines.join(" · ")}) — advisory AI-usage policy (no score impact)` : "no Content Signals in robots.txt — emerging advisory standard (~4% adoption); no score impact";
-  return makeResult(def32, EStatus.INFO, detail, {
+  return makeResult(def35, EStatus.INFO, detail, {
     evidence: { signals: lines },
     docsUrl: "https://blog.cloudflare.com/content-signals-policy/"
   });
@@ -3660,8 +3352,8 @@ function reportToMarkdown(report, mode = "human") {
 }
 function siteClustersBlock(site, mode) {
   const clusters = site.clusters ?? [];
-  const totalFound = clusters.reduce((sum, c2) => sum + c2.pageCount, 0);
-  const totalScanned = clusters.reduce((sum, c2) => sum + c2.scannedCount, 0);
+  const totalFound = clusters.reduce((sum, c) => sum + c.pageCount, 0);
+  const totalScanned = clusters.reduce((sum, c) => sum + c.scannedCount, 0);
   const heading = mode === "llm" ? "## Site scope (deep crawl)" : "## Structural templates";
   const lines = [
     heading,
@@ -3679,23 +3371,48 @@ function siteClustersBlock(site, mode) {
   return lines.join(`
 `);
 }
-function spliceClusters(base, block2) {
+function spliceClusters(base, block) {
   const sep = `
 ---
 `;
   const idx = base.lastIndexOf(sep);
   if (idx === -1)
     return `${base}
-${block2}`;
+${block}`;
   return `${base.slice(0, idx)}
 
-${block2}${base.slice(idx)}`;
+${block}${base.slice(idx)}`;
+}
+function crawlerAccessBlock(report) {
+  const rows = crawlerAccessRows(report.checks);
+  if (rows === null)
+    return [];
+  return [
+    "## AI crawler access",
+    "",
+    "| Crawler | Operator | Purpose | robots.txt | Server response |",
+    "|---|---|---|---|---|",
+    ...rows.map((row) => `| ${row.token} | ${row.operator} | ${row.purpose} | ${robotsCell(row)} | ${serverCell(row)} |`),
+    ""
+  ];
+}
+function robotsCell(row) {
+  if (row.robots === ERobotsRule.NO_ROBOTS)
+    return "no robots.txt";
+  return row.robots;
+}
+function serverCell(row) {
+  const { probe } = row;
+  if (probe === null)
+    return "not tested";
+  const base = probe.outcome === EProbeOutcome.SERVED ? `HTTP ${probe.status}` : probe.outcome === EProbeOutcome.REFUSED ? `refused (HTTP ${probe.status})` : probe.outcome === EProbeOutcome.CHALLENGED ? "challenge page" : "no response";
+  return row.silentBlock ? `${base} ▲ silent block` : base;
 }
 function humanMarkdown(report) {
   const lines = [];
-  const failing = report.checks.filter((c2) => c2.status === "fail");
-  const warning = report.checks.filter((c2) => c2.status === "warn");
-  const passed = report.checks.filter((c2) => c2.status === "pass");
+  const failing = report.checks.filter((c) => c.status === "fail");
+  const warning = report.checks.filter((c) => c.status === "warn");
+  const passed = report.checks.filter((c) => c.status === "pass");
   lines.push(`# AI readiness report — ${hostOf(report.finalUrl)}`);
   lines.push("");
   lines.push(`> **${report.overall}/100 · ${report.grade.toUpperCase()}** — scanned ${report.finishedAt.slice(0, 10)} · score v${report.scoreVersion} · [isready.ai](https://isready.ai)`);
@@ -3710,6 +3427,7 @@ function humanMarkdown(report) {
     lines.push(`| ${category.label} | ${category.score} | ${Math.round(category.weight * 100)}% |`);
   }
   lines.push("");
+  lines.push(...crawlerAccessBlock(report));
   if (failing.length > 0) {
     lines.push("## ✗ Failed checks");
     lines.push("");
@@ -3726,7 +3444,7 @@ function humanMarkdown(report) {
   }
   lines.push("## ✓ Passed");
   lines.push("");
-  lines.push(passed.map((c2) => `\`${c2.id}\``).join(" · "));
+  lines.push(passed.map((c) => `\`${c.id}\``).join(" · "));
   lines.push("");
   lines.push("---");
   lines.push("");
@@ -3763,8 +3481,8 @@ function findingBlock(check) {
 }
 function llmMarkdown(report) {
   const lines = [];
-  const failing = report.checks.filter((c2) => c2.status === "fail");
-  const warning = report.checks.filter((c2) => c2.status === "warn");
+  const failing = report.checks.filter((c) => c.status === "fail");
+  const warning = report.checks.filter((c) => c.status === "warn");
   const host = hostOf(report.finalUrl);
   lines.push(`# AI-readiness fix plan for ${host}`);
   lines.push("");
@@ -3780,6 +3498,7 @@ function llmMarkdown(report) {
   lines.push("4. After your changes, verify with `npx isreadyai " + host + "` (or curl the page without JS and inspect the HTML).");
   lines.push("5. Do not fabricate content: where a fix needs copy (descriptions, author names), derive it from the existing site content.");
   lines.push("");
+  lines.push(...crawlerAccessBlock(report));
   const ordered = [...failing, ...warning];
   if (ordered.length === 0) {
     lines.push("## Findings");
@@ -3892,7 +3611,7 @@ class NativeProvider {
           const next = resolveUrl(currentUrl, location);
           redirects.push({ url: currentUrl, status, location: next });
           response.resume();
-          if (redirects.some((r2, i2) => i2 < redirects.length - 1 && r2.url === next)) {
+          if (redirects.some((r, i) => i < redirects.length - 1 && r.url === next)) {
             return this.errorResponse(url, currentUrl, redirects, started, "Redirect loop detected");
           }
           currentUrl = next;
@@ -4029,7 +3748,7 @@ function looksLikeTlsError(message) {
   return /certificate|cert|tls|ssl|handshake/i.test(message);
 }
 // packages/scanner/src/score.ts
-var SCORE_VERSION = "2026.06.2";
+var SCORE_VERSION = "2026.10.2";
 var CATEGORY_WEIGHTS = {
   [ECategory.CRAWLER_ACCESS]: 0.25,
   [ECategory.RENDERING]: 0.2,
@@ -4050,9 +3769,9 @@ function readinessHeadlineScore(tracks) {
 function scoreCategories(checks) {
   const order = Object.values(ECategory);
   return order.map((category) => {
-    const inCategory = checks.filter((c2) => c2.category === category);
-    const totalWeight = inCategory.reduce((sum, c2) => sum + c2.weight, 0);
-    const weighted = totalWeight > 0 ? inCategory.reduce((sum, c2) => sum + c2.score * c2.weight, 0) / totalWeight : 1;
+    const inCategory = checks.filter((c) => c.category === category);
+    const totalWeight = inCategory.reduce((sum, c) => sum + c.weight, 0);
+    const weighted = totalWeight > 0 ? inCategory.reduce((sum, c) => sum + c.score * c.weight, 0) / totalWeight : 1;
     return {
       category,
       label: CATEGORY_LABELS[category],
@@ -4063,25 +3782,37 @@ function scoreCategories(checks) {
   });
 }
 function overallScore(categories) {
-  const totalWeight = categories.reduce((sum, c2) => sum + c2.weight, 0);
+  const totalWeight = categories.reduce((sum, c) => sum + c.weight, 0);
   if (totalWeight === 0) {
     return 0;
   }
-  const weighted = categories.reduce((sum, c2) => sum + c2.score * c2.weight, 0) / totalWeight;
+  const weighted = categories.reduce((sum, c) => sum + c.score * c.weight, 0) / totalWeight;
   return Math.round(weighted);
 }
+var GRADE_THRESHOLDS = {
+  [EGrade.EXCELLENT]: 90,
+  [EGrade.GOOD]: 75,
+  [EGrade.MODERATE]: 50,
+  [EGrade.POOR]: 0
+};
 function gradeOf(overall) {
-  if (overall >= 90) {
+  if (overall >= GRADE_THRESHOLDS[EGrade.EXCELLENT]) {
     return EGrade.EXCELLENT;
   }
-  if (overall >= 75) {
+  if (overall >= GRADE_THRESHOLDS[EGrade.GOOD]) {
     return EGrade.GOOD;
   }
-  if (overall >= 50) {
+  if (overall >= GRADE_THRESHOLDS[EGrade.MODERATE]) {
     return EGrade.MODERATE;
   }
   return EGrade.POOR;
 }
+var NEXT_GRADE = {
+  [EGrade.EXCELLENT]: null,
+  [EGrade.GOOD]: EGrade.EXCELLENT,
+  [EGrade.MODERATE]: EGrade.GOOD,
+  [EGrade.POOR]: EGrade.MODERATE
+};
 
 // packages/scanner/src/smart-agent/structural-cluster.ts
 var K = 64;
@@ -4105,27 +3836,27 @@ var VOID_ELEMENTS = new Set([
   "wbr"
 ]);
 function fnv1aSeeded(seed, str) {
-  let h2 = (FNV_OFFSET ^ seed) >>> 0;
-  for (let i2 = 0;i2 < str.length; i2++) {
-    h2 = Math.imul(h2 ^ str.charCodeAt(i2), FNV_PRIME) >>> 0;
+  let h = (FNV_OFFSET ^ seed) >>> 0;
+  for (let i = 0;i < str.length; i++) {
+    h = Math.imul(h ^ str.charCodeAt(i), FNV_PRIME) >>> 0;
   }
-  return h2;
+  return h;
 }
 function extractTagPaths(html) {
-  const stripped = html.replace(/<script[\s\S]*?<\/script>/gi, "").replace(/<style[\s\S]*?<\/style>/gi, "").replace(/<!--[\s\S]*?-->/g, "");
-  const TAG_RE2 = /<(\/?)([a-zA-Z][a-zA-Z0-9]*)([^>]*)>/g;
+  const stripped = stripNonContent(html, "");
+  const TAG_RE = /<(\/?)([a-zA-Z][a-zA-Z0-9]*)([^>]*)>/g;
   const stack = [];
   const paths = new Set;
   let match;
-  while ((match = TAG_RE2.exec(stripped)) !== null) {
+  while ((match = TAG_RE.exec(stripped)) !== null) {
     const [, closing = "", rawTag = "", rest = ""] = match;
     const isClosing = closing === "/";
     const tag = rawTag.toLowerCase();
     const isSelfClosing = rest.trimEnd().endsWith("/");
     if (isClosing) {
-      for (let i2 = stack.length - 1;i2 >= 0; i2--) {
-        if (stack[i2] === tag) {
-          stack.splice(i2);
+      for (let i = stack.length - 1;i >= 0; i--) {
+        if (stack[i] === tag) {
+          stack.splice(i);
           break;
         }
       }
@@ -4145,24 +3876,24 @@ function extractTagPaths(html) {
 function structuralFingerprint(html) {
   const paths = extractTagPaths(html);
   const sig = [];
-  for (let i2 = 0;i2 < K; i2++) {
+  for (let i = 0;i < K; i++) {
     let min = 4294967295;
     for (const path of paths) {
-      const h2 = fnv1aSeeded(i2, path);
-      if (h2 < min)
-        min = h2;
+      const h = fnv1aSeeded(i, path);
+      if (h < min)
+        min = h;
     }
     sig.push(min);
   }
   return sig;
 }
-function minhashSimilarity(a2, b2) {
-  const k = Math.min(a2.length, b2.length);
+function minhashSimilarity(a, b) {
+  const k = Math.min(a.length, b.length);
   if (k === 0)
     return 0;
   let matches = 0;
-  for (let i2 = 0;i2 < k; i2++) {
-    if (a2[i2] === b2[i2])
+  for (let i = 0;i < k; i++) {
+    if (a[i] === b[i])
       matches++;
   }
   return matches / k;
@@ -4199,10 +3930,10 @@ async function scan(inputUrl, options) {
   const url = normalizeUrl(inputUrl);
   const providers = options.providers ?? [new NativeProvider];
   const native = providers[0] ?? new NativeProvider;
-  const log2 = options.onProgress ?? (() => {
+  const log = options.onProgress ?? (() => {
     return;
   });
-  log2(`Fetching ${url}`);
+  log(`Fetching ${url}`);
   const raw = await native.rawFetch(url);
   const cache = new Map;
   const cachedFetch = (target, headers) => {
@@ -4221,9 +3952,9 @@ async function scan(inputUrl, options) {
     providers,
     fetchCached: (target) => cachedFetch(target),
     fetchWith: (target, headers) => cachedFetch(target, headers),
-    log: log2
+    log
   };
-  log2(`Running ${options.checks.length} checks`);
+  log(`Running ${options.checks.length} checks`);
   const results = await Promise.all(options.checks.map((check) => runSafely(check, ctx)));
   const categories = scoreCategories(results);
   const overall = overallScore(categories);
@@ -4279,9 +4010,9 @@ function spreadSample(arr, k) {
     return [...arr];
   if (k === 1)
     return [arr[0]];
-  return Array.from({ length: k }, (_2, i2) => arr[Math.round(i2 * (arr.length - 1) / (k - 1))]);
+  return Array.from({ length: k }, (_, i) => arr[Math.round(i * (arr.length - 1) / (k - 1))]);
 }
-async function scanBatch(urls, checks, providers, concurrency, counter, total, log2) {
+async function scanBatch(urls, checks, providers, concurrency, counter, total, log) {
   if (urls.length === 0) {
     return { reports: [], failed: 0 };
   }
@@ -4290,20 +4021,20 @@ async function scanBatch(urls, checks, providers, concurrency, counter, total, l
   const queue = [...urls];
   const workers = Array.from({ length: Math.min(concurrency, queue.length) }, async () => {
     for (let url = queue.shift();url !== undefined; url = queue.shift()) {
-      log2(`Scanning page ${++counter.n}/${total}: ${url}`);
+      log(`Scanning page ${++counter.n}/${total}: ${url}`);
       try {
         results.push(await scan(url, { checks, providers }));
       } catch (error) {
         failed += 1;
         const reason = error instanceof Error ? error.message : String(error);
-        log2(`Page failed (${failed}): ${url} — ${reason}`);
+        log(`Page failed (${failed}): ${url} — ${reason}`);
       }
     }
   });
   await Promise.all(workers);
   return { reports: results, failed };
 }
-async function scanAdaptive(urls, primary, pageChecks, providers, concurrency, log2) {
+async function scanAdaptive(urls, primary, pageChecks, providers, concurrency, log) {
   const allCandidates = [primary.finalUrl, ...urls];
   const templateGroups = new Map;
   for (const url of allCandidates) {
@@ -4324,24 +4055,24 @@ async function scanAdaptive(urls, primary, pageChecks, providers, concurrency, l
   for (const [, groupUrls] of templateGroups) {
     const groupSize = groupUrls.length;
     const preScanned = groupUrls.includes(primary.finalUrl) ? [primary] : [];
-    const unscanned = groupUrls.filter((u4) => u4 !== primary.finalUrl);
+    const unscanned = groupUrls.filter((u) => u !== primary.finalUrl);
     const sampleQuota = Math.max(0, SAMPLE_PER_TEMPLATE - preScanned.length);
     const toSample = spreadSample(unscanned, sampleQuota);
-    const sampleBatch = await scanBatch(toSample, pageChecks, providers, concurrency, counter, total, log2);
+    const sampleBatch = await scanBatch(toSample, pageChecks, providers, concurrency, counter, total, log);
     pages.push(...sampleBatch.reports);
     failed += sampleBatch.failed;
     const groupScanned = [...preScanned, ...sampleBatch.reports];
     if (groupScanned.length === 0) {
       continue;
     }
-    const sampleClusterMap = clusterByStructure(groupScanned.map((p2) => ({ id: p2.finalUrl, fingerprint: p2.fingerprint ?? [] })));
+    const sampleClusterMap = clusterByStructure(groupScanned.map((p) => ({ id: p.finalUrl, fingerprint: p.fingerprint ?? [] })));
     if (sampleClusterMap.size <= 1) {
-      const rep = groupScanned.reduce((best, p2) => completeness(p2) > completeness(best) ? p2 : best);
-      const avgScore = Math.round(groupScanned.reduce((sum, p2) => sum + p2.overall, 0) / groupScanned.length);
+      const rep = groupScanned.reduce((best, p) => completeness(p) > completeness(best) ? p : best);
+      const avgScore = Math.round(groupScanned.reduce((sum, p) => sum + p.overall, 0) / groupScanned.length);
       clusters.push({
         id: nextId++,
         representativeUrl: rep.finalUrl,
-        pageUrls: groupScanned.map((p2) => p2.finalUrl),
+        pageUrls: groupScanned.map((p) => p.finalUrl),
         pageCount: groupSize,
         scannedCount: groupScanned.length,
         avgScore
@@ -4349,7 +4080,7 @@ async function scanAdaptive(urls, primary, pageChecks, providers, concurrency, l
     } else {
       const totalSampled = groupScanned.length;
       const subClusters = [...sampleClusterMap.values()].map((memberIds) => {
-        const members = groupScanned.filter((p2) => memberIds.includes(p2.finalUrl));
+        const members = groupScanned.filter((p) => memberIds.includes(p.finalUrl));
         return { members, rawPageCount: Math.round(groupSize * members.length / totalSampled) };
       });
       const pageCountSum = subClusters.reduce((sum, s) => sum + s.rawPageCount, 0);
@@ -4359,12 +4090,12 @@ async function scanAdaptive(urls, primary, pageChecks, providers, concurrency, l
         largest.rawPageCount += diff;
       }
       for (const { members, rawPageCount } of subClusters) {
-        const rep = members.reduce((best, p2) => completeness(p2) > completeness(best) ? p2 : best);
-        const avgScore = Math.round(members.reduce((sum, p2) => sum + p2.overall, 0) / members.length);
+        const rep = members.reduce((best, p) => completeness(p) > completeness(best) ? p : best);
+        const avgScore = Math.round(members.reduce((sum, p) => sum + p.overall, 0) / members.length);
         clusters.push({
           id: nextId++,
           representativeUrl: rep.finalUrl,
-          pageUrls: members.map((p2) => p2.finalUrl),
+          pageUrls: members.map((p) => p.finalUrl),
           pageCount: rawPageCount,
           scannedCount: members.length,
           avgScore
@@ -4372,12 +4103,12 @@ async function scanAdaptive(urls, primary, pageChecks, providers, concurrency, l
       }
     }
   }
-  clusters.sort((a2, b2) => b2.pageCount - a2.pageCount);
+  clusters.sort((a, b) => b.pageCount - a.pageCount);
   return { pages, clusters, failed };
 }
 async function scanSite(inputUrl, options) {
   const startedAt = new Date;
-  const log2 = options.onProgress ?? (() => {
+  const log = options.onProgress ?? (() => {
     return;
   });
   const providers = options.providers ?? [new NativeProvider];
@@ -4387,23 +4118,23 @@ async function scanSite(inputUrl, options) {
   const primary = options.primary ?? await scan(inputUrl, {
     checks: options.checks,
     providers,
-    onProgress: log2
+    onProgress: log
   });
   const skip = options.skip ?? 0;
   let urls = [];
   let discovered = 0;
   if (primary.meta.fetchOk !== false && limit > 0) {
-    log2("Discovering pages (sitemap + links)");
-    const discovery = await discoverPages((u4) => native.rawFetch(u4), primary.finalUrl, {
+    log("Discovering pages (sitemap + links)");
+    const discovery = await discoverPages((u) => native.rawFetch(u), primary.finalUrl, {
       maxUrls: limit + skip
     });
     discovered = discovery.discovered;
     urls = discovery.urls.slice(skip, skip + limit);
   }
-  const pageChecks = options.checks.filter((c2) => c2.scope !== ECheckScope.SITE);
-  const { pages, clusters, failed } = await scanAdaptive(urls, primary, pageChecks, providers, concurrency, log2);
-  pages.sort((a2, b2) => urls.indexOf(a2.url) - urls.indexOf(b2.url));
-  const overall = Math.round((primary.overall * 2 + pages.reduce((sum, p2) => sum + p2.overall, 0)) / (2 + pages.length));
+  const pageChecks = options.checks.filter((c) => c.scope !== ECheckScope.SITE);
+  const { pages, clusters, failed } = await scanAdaptive(urls, primary, pageChecks, providers, concurrency, log);
+  pages.sort((a, b) => urls.indexOf(a.url) - urls.indexOf(b.url));
+  const overall = Math.round((primary.overall * 2 + pages.reduce((sum, p) => sum + p.overall, 0)) / (2 + pages.length));
   return {
     url: primary.finalUrl,
     scoreVersion: SCORE_VERSION,
@@ -4424,7 +4155,7 @@ function aggregateCategories(primary, pages) {
     let weighted = base.score * 2;
     let total = 2;
     for (const page of pages) {
-      const match = page.categories.find((c2) => c2.category === base.category);
+      const match = page.categories.find((c) => c.category === base.category);
       if (match !== undefined && match.checks.length > 0) {
         weighted += match.score;
         total += 1;
@@ -4451,14 +4182,14 @@ function aggregateSiteFindings(site) {
       }
     }
   }
-  return [...groups.values()].toSorted((a2, b2) => {
-    const failDiff = Number(b2.result.status === EStatus.FAIL) - Number(a2.result.status === EStatus.FAIL);
-    return failDiff !== 0 ? failDiff : b2.pages.length - a2.pages.length;
+  return [...groups.values()].toSorted((a, b) => {
+    const failDiff = Number(b.result.status === EStatus.FAIL) - Number(a.result.status === EStatus.FAIL);
+    return failDiff !== 0 ? failDiff : b.pages.length - a.pages.length;
   });
 }
 function completeness(page) {
   const fetched = page.meta.fetchOk ? 1 : 0;
-  const passes = page.checks.filter((c2) => c2.status === "pass").length;
+  const passes = page.checks.filter((c) => c.status === "pass").length;
   return fetched * 1e4 + passes * 100 + page.overall;
 }
 async function discoverPages(fetcher, primaryUrl, options = {}) {
@@ -4511,7 +4242,7 @@ async function discoverPages(fetcher, primaryUrl, options = {}) {
       add(fromLinks, href);
     }
   }
-  const byDepth = (a2, b2) => pathDepth(a2) - pathDepth(b2);
+  const byDepth = (a, b) => pathDepth(a) - pathDepth(b);
   return {
     urls: [...fromSitemap.toSorted(byDepth), ...fromLinks.toSorted(byDepth)],
     discovered
@@ -4520,18 +4251,18 @@ async function discoverPages(fetcher, primaryUrl, options = {}) {
 function extractLocs(xml) {
   const locs = [];
   const re = /<loc>\s*([^<]+?)\s*<\/loc>/gi;
-  let m2;
-  while ((m2 = re.exec(xml)) !== null && locs.length < MAX_SITEMAP_PARSE) {
-    locs.push(m2[1] ?? "");
+  let m;
+  while ((m = re.exec(xml)) !== null && locs.length < MAX_SITEMAP_PARSE) {
+    locs.push(m[1] ?? "");
   }
   return locs;
 }
 function extractHrefs(html) {
   const hrefs = [];
   const re = /<a\b[^>]*?\bhref\s*=\s*["']([^"'#][^"']*)["']/gi;
-  let m2;
-  while ((m2 = re.exec(html)) !== null && hrefs.length < MAX_HREFS) {
-    hrefs.push(m2[1] ?? "");
+  let m;
+  while ((m = re.exec(html)) !== null && hrefs.length < MAX_HREFS) {
+    hrefs.push(m[1] ?? "");
   }
   return hrefs;
 }
@@ -4983,7 +4714,7 @@ ${result.stderr}`.match(/\d+\.\d+\.\d+/);
 // apps/cli/package.json
 var package_default = {
   name: "isreadyai",
-  version: "1.2.0",
+  version: "1.3.0",
   description: "Check if your website is ready for AI — LLM crawlability & AI-SEO audit from your terminal",
   homepage: "https://isready.ai",
   license: "MIT",
@@ -5015,14 +4746,14 @@ var package_default = {
     "type-check": "tsc --noEmit"
   },
   devDependencies: {
-    "@clack/prompts": "^1.8.1",
+    "@clack/prompts": "^1.9.0",
     "@isreadyai/scanner": "workspace:*",
-    "@types/bun": "^1.4.2",
+    "@types/bun": "^1.4.5",
     typescript: "~7.0.2"
   }
 };
 // apps/cli/src/ansi.ts
-var CSI2 = "\x1B[";
+var CSI3 = "\x1B[";
 function colorEnabled() {
   if (process.env.NO_COLOR !== undefined && process.env.NO_COLOR !== "") {
     return false;
@@ -5038,10 +4769,10 @@ function wrap(open, close) {
     if (!colorEnabled()) {
       return text;
     }
-    return `${CSI2}${open}m${text}${CSI2}${close}m`;
+    return `${CSI3}${open}m${text}${CSI3}${close}m`;
   };
 }
-var reset = `${CSI2}0m`;
+var reset = `${CSI3}0m`;
 var bold = wrap(1, 22);
 var dim = wrap(2, 22);
 var italic = wrap(3, 23);
@@ -5060,15 +4791,15 @@ function accent(text) {
   }
   const colorterm = process.env.COLORTERM ?? "";
   if (colorterm.includes("truecolor") || colorterm.includes("24bit")) {
-    return `${CSI2}38;2;184;245;61m${text}${CSI2}39m`;
+    return `${CSI3}38;2;184;245;61m${text}${CSI3}39m`;
   }
-  return `${CSI2}92m${text}${CSI2}39m`;
+  return `${CSI3}92m${text}${CSI3}39m`;
 }
 var bgGreen = wrap(42, 49);
 var bgYellow = wrap(43, 49);
 var bgRed = wrap(41, 49);
 var bgCyan = wrap(46, 49);
-var eraseLine = `${CSI2}K`;
+var eraseLine = `${CSI3}K`;
 
 // apps/cli/src/render.ts
 var WIDTH = 72;
@@ -5113,7 +4844,7 @@ function renderSiteReport(site) {
 }
 function renderSmartAgentReport(report) {
   const paint = scoreColor(report.overall);
-  const smartFindings = report.signals.filter((signal2) => signal2.status !== "pass");
+  const smartFindings = report.signals.filter((signal) => signal.status !== "pass");
   const lines = [
     "",
     ...header("Smart Agent Readability", "browser-capable agent", displayUrl(report.finalUrl || report.url), report.finishedAt),
@@ -5218,18 +4949,18 @@ function miniBar(score, paint) {
   return `${full}${empty}`;
 }
 function findings(checks) {
-  const fails = checks.filter((r2) => r2.status === EStatus.FAIL || r2.status === EStatus.ERROR);
-  const warns = checks.filter((r2) => r2.status === EStatus.WARN);
-  const infos = checks.filter((r2) => r2.status === EStatus.INFO);
+  const fails = checks.filter((r) => r.status === EStatus.FAIL || r.status === EStatus.ERROR);
+  const warns = checks.filter((r) => r.status === EStatus.WARN);
+  const infos = checks.filter((r) => r.status === EStatus.INFO);
   const lines = [dim("FINDINGS"), ""];
   if (fails.length === 0 && warns.length === 0) {
     lines.push(`  ${green("✓")} ${dim("No blocking issues — looking sharp.")}`);
   }
-  for (const r2 of fails) {
-    lines.push(...finding(r2, red("✗")));
+  for (const r of fails) {
+    lines.push(...finding(r, red("✗")));
   }
-  for (const r2 of warns) {
-    lines.push(...finding(r2, yellow("▲")));
+  for (const r of warns) {
+    lines.push(...finding(r, yellow("▲")));
   }
   if (infos.length > 0) {
     lines.push("");
@@ -5238,10 +4969,10 @@ function findings(checks) {
   }
   return lines;
 }
-function finding(r2, marker) {
-  const out = [`  ${marker} ${bold(r2.id)} ${dim("—")} ${r2.detail}`];
-  if (r2.fix !== undefined && r2.fix !== "") {
-    out.push(`     ${dim(`→ ${r2.fix}`)}`);
+function finding(r, marker) {
+  const out = [`  ${marker} ${bold(r.id)} ${dim("—")} ${r.detail}`];
+  if (r.fix !== undefined && r.fix !== "") {
+    out.push(`     ${dim(`→ ${r.fix}`)}`);
   }
   return out;
 }
@@ -5288,7 +5019,7 @@ function siteFindings(site, total) {
       lines.push(`     ${dim(`→ ${group.result.fix}`)}`);
     }
   }
-  const infos = site.primary.checks.filter((r2) => r2.status === EStatus.INFO).length;
+  const infos = site.primary.checks.filter((r) => r.status === EStatus.INFO).length;
   if (infos > 0) {
     lines.push("");
     lines.push(dim(`  ${infos} informational notes — run with --json for details`));
@@ -5300,7 +5031,7 @@ function pagesTable(site, total) {
   const lines = [dim("PAGES — ") + summary, ""];
   for (const page of [site.primary, ...site.pages]) {
     const paint = scoreColor(page.overall);
-    const failed = page.checks.filter((r2) => r2.status === EStatus.FAIL).length;
+    const failed = page.checks.filter((r) => r.status === EStatus.FAIL).length;
     const issues = failed > 0 ? red(`✗ ${failed}`) : green("✓");
     lines.push(`  ${miniBar(page.overall, paint)}  ${paint(String(page.overall).padStart(3))}  ${issues.padEnd(6)} ${gray(displayPath(page.finalUrl))}`);
   }
@@ -5362,10 +5093,10 @@ function scoreColor(score) {
   return red;
 }
 function count(checks, status) {
-  return checks.filter((r2) => r2.status === status).length;
+  return checks.filter((r) => r.status === status).length;
 }
-function clamp2(n2) {
-  return Math.max(0, Math.min(100, n2));
+function clamp2(n) {
+  return Math.max(0, Math.min(100, n));
 }
 function displayUrl(url) {
   return url.replace(/\/$/, "");
@@ -5395,7 +5126,7 @@ class CliAgentBrowserExecutor {
         env: childEnv,
         stdio: ["ignore", "pipe", "pipe"]
       });
-      let stdout2 = "";
+      let stdout = "";
       let stderr = "";
       let settled = false;
       const timer = setTimeout(() => {
@@ -5403,7 +5134,7 @@ class CliAgentBrowserExecutor {
         finish(() => reject(new Error(`agent-browser timed out after ${COMMAND_TIMEOUT_MS} ms`)));
       }, COMMAND_TIMEOUT_MS);
       child.stdout.on("data", (chunk) => {
-        stdout2 = appendBounded(stdout2, chunk.toString());
+        stdout = appendBounded(stdout, chunk.toString());
       });
       child.stderr.on("data", (chunk) => {
         stderr = appendBounded(stderr, chunk.toString());
@@ -5412,7 +5143,7 @@ class CliAgentBrowserExecutor {
         finish(() => reject(error));
       });
       child.on("close", (exitCode) => {
-        finish(() => resolve({ exitCode: exitCode ?? 1, stdout: stdout2, stderr }));
+        finish(() => resolve({ exitCode: exitCode ?? 1, stdout, stderr }));
       });
       function finish(action) {
         if (settled) {
@@ -5433,7 +5164,7 @@ function appendBounded(current, addition) {
 }
 
 // apps/cli/src/ansi.ts
-var CSI3 = "\x1B[";
+var CSI4 = "\x1B[";
 function colorEnabled2() {
   if (process.env.NO_COLOR !== undefined && process.env.NO_COLOR !== "") {
     return false;
@@ -5449,10 +5180,10 @@ function wrap2(open, close) {
     if (!colorEnabled2()) {
       return text;
     }
-    return `${CSI3}${open}m${text}${CSI3}${close}m`;
+    return `${CSI4}${open}m${text}${CSI4}${close}m`;
   };
 }
-var reset2 = `${CSI3}0m`;
+var reset2 = `${CSI4}0m`;
 var bold2 = wrap2(1, 22);
 var dim2 = wrap2(2, 22);
 var italic2 = wrap2(3, 23);
@@ -5471,15 +5202,15 @@ function accent2(text) {
   }
   const colorterm = process.env.COLORTERM ?? "";
   if (colorterm.includes("truecolor") || colorterm.includes("24bit")) {
-    return `${CSI3}38;2;184;245;61m${text}${CSI3}39m`;
+    return `${CSI4}38;2;184;245;61m${text}${CSI4}39m`;
   }
-  return `${CSI3}92m${text}${CSI3}39m`;
+  return `${CSI4}92m${text}${CSI4}39m`;
 }
 var bgGreen2 = wrap2(42, 49);
 var bgYellow2 = wrap2(43, 49);
 var bgRed2 = wrap2(41, 49);
 var bgCyan2 = wrap2(46, 49);
-var eraseLine2 = `${CSI3}K`;
+var eraseLine2 = `${CSI4}K`;
 
 // apps/cli/src/index.ts
 var VERSION = package_default.version;
@@ -5504,7 +5235,7 @@ async function main() {
     process.exit(2);
   }
   const fancy = !flags.json && !flags.md && !flags.llm && !flags.quiet && process.stdout.isTTY === true;
-  const spinner2 = fancy ? createClackSpinner(flags.url) : createSpinner();
+  const spinner = fancy ? createClackSpinner(flags.url) : createSpinner();
   try {
     let report;
     let site = null;
@@ -5516,18 +5247,18 @@ async function main() {
         checks: allChecks,
         limit: flags.limit ?? Number.POSITIVE_INFINITY,
         skip: flags.skip,
-        onProgress: (message) => spinner2.tick(message)
+        onProgress: (message) => spinner.tick(message)
       });
       report = site.primary;
     } else {
       report = await scan(flags.url, {
         checks: allChecks,
-        onProgress: (message) => spinner2.tick(message)
+        onProgress: (message) => spinner.tick(message)
       });
     }
     if (report.meta.fetchOk === false) {
       const reason = report.meta.error ?? "site unreachable";
-      spinner2.fail(`could not scan ${flags.url} \u2014 ${reason}`);
+      spinner.fail(`could not scan ${flags.url} \u2014 ${reason}`);
       process.exit(1);
     }
     const searchOverall = site !== null ? site.overall : report.overall;
@@ -5551,7 +5282,7 @@ async function main() {
           if (!validated.ok) {
             throw new Error(`Smart Agent navigation rejected: ${validated.problem}`);
           }
-          spinner2.tick(targetUrls.length > 1 ? `Smart Agent ${index + 1}/${targetUrls.length}: ${url}` : "Rendering Smart Agent View with agent-browser");
+          spinner.tick(targetUrls.length > 1 ? `Smart Agent ${index + 1}/${targetUrls.length}: ${url}` : "Rendering Smart Agent View with agent-browser");
           reports.push(await runSmartAgentAudit(validated.url, executor));
         }
         smartReport = reports[0] ?? null;
@@ -5588,12 +5319,12 @@ async function main() {
     const smartSection = () => smartSite !== null ? renderSmartAgentSiteReport(smartSite) : smartReport !== null ? renderSmartAgentReport(smartReport) : smartError !== null ? renderSmartAgentUnavailable(shortError(smartError)) : "";
     if (renderHuman) {
       const baseText = site !== null ? renderSiteReport(site) : renderReport(report);
-      spinner2.stop(baseLabel);
+      spinner.stop(baseLabel);
       emit(baseText);
       if (flags.smart) {
-        spinner2.open("Rendering Smart Agent View with agent-browser");
+        spinner.open("Rendering Smart Agent View with agent-browser");
         await runSmartAudit();
-        spinner2.stop(smartLabel());
+        spinner.stop(smartLabel());
         emit(smartSection());
         if (smartTrack() !== null) {
           emit(readinessSummary());
@@ -5604,11 +5335,11 @@ async function main() {
       }
     } else {
       if (flags.smart) {
-        spinner2.phase(baseLabel);
+        spinner.phase(baseLabel);
         await runSmartAudit();
-        spinner2.stop(smartLabel());
+        spinner.stop(smartLabel());
       } else {
-        spinner2.stop(baseLabel);
+        spinner.stop(baseLabel);
       }
       if (flags.json) {
         process.stdout.write(`${JSON.stringify({
@@ -5637,7 +5368,7 @@ async function main() {
     process.exit(headlineOverall() >= PASS_THRESHOLD ? 0 : 1);
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
-    spinner2.fail(`scan failed \u2014 ${message}`);
+    spinner.fail(`scan failed \u2014 ${message}`);
     process.exit(1);
   }
 }
@@ -5655,8 +5386,8 @@ function parseArgs(argv) {
     version: false,
     url: undefined
   };
-  for (let i2 = 0;i2 < argv.length; i2++) {
-    const arg = argv[i2] ?? "";
+  for (let i = 0;i < argv.length; i++) {
+    const arg = argv[i] ?? "";
     switch (arg) {
       case "--json":
         flags.json = true;
@@ -5678,18 +5409,18 @@ function parseArgs(argv) {
         flags.smart = true;
         break;
       case "--limit": {
-        const value = Number(argv[i2 + 1]);
+        const value = Number(argv[i + 1]);
         if (Number.isFinite(value) && value >= 0) {
           flags.limit = Math.floor(value);
-          i2++;
+          i++;
         }
         break;
       }
       case "--skip": {
-        const value = Number(argv[i2 + 1]);
+        const value = Number(argv[i + 1]);
         if (Number.isFinite(value) && value >= 0) {
           flags.skip = Math.floor(value);
-          i2++;
+          i++;
         }
         break;
       }
@@ -5757,7 +5488,7 @@ function smartMarkdown(report, error) {
 Unavailable: ${shortError(error)}
 `;
   }
-  const findings2 = report.signals.filter((signal2) => signal2.status !== "pass");
+  const findings = report.signals.filter((signal) => signal.status !== "pass");
   const lines = [
     "",
     "",
@@ -5769,7 +5500,7 @@ Unavailable: ${shortError(error)}
     "",
     "### Smart Agent findings",
     "",
-    ...findings2.length === 0 ? ["- No browser-agent readability issues detected."] : findings2.map((finding2) => `- **${finding2.title}**: ${finding2.detail}${finding2.fix !== undefined ? ` Fix: ${finding2.fix}` : ""}`),
+    ...findings.length === 0 ? ["- No browser-agent readability issues detected."] : findings.map((finding) => `- **${finding.title}**: ${finding.detail}${finding.fix !== undefined ? ` Fix: ${finding.fix}` : ""}`),
     "",
     "Powered by [agent-browser](https://agent-browser.dev), an open-source Vercel Labs project."
   ];
@@ -5809,13 +5540,13 @@ function createClackSpinner(url) {
 function createSpinner() {
   const frames = ["\u280B", "\u2819", "\u2839", "\u2838", "\u283C", "\u2834", "\u2826", "\u2827", "\u2807", "\u280F"];
   const isTty = process.stderr.isTTY === true;
-  let i2 = 0;
+  let i = 0;
   let timer;
   let current = "Starting";
   const draw = () => {
-    const frame = frames[i2 % frames.length] ?? frames[0];
+    const frame = frames[i % frames.length] ?? frames[0];
     process.stderr.write(`\r${accent2(frame ?? "\xB7")} ${dim2(current)}${eraseLine2}`);
-    i2 += 1;
+    i += 1;
   };
   if (isTty) {
     timer = setInterval(draw, 80);
@@ -5841,7 +5572,7 @@ function createSpinner() {
         if (timer !== undefined) {
           clearInterval(timer);
         }
-        i2 = 0;
+        i = 0;
         timer = setInterval(draw, 80);
       } else {
         process.stderr.write(`${dim2("\xB7")} ${dim2(message)}
@@ -5872,15 +5603,15 @@ function createSpinner() {
   };
 }
 function helpText() {
-  const b2 = bold2;
+  const b = bold2;
   return [
-    `${accent2("\u25C6")} ${b2("isready")} ${dim2(`v${VERSION}`)}`,
+    `${accent2("\u25C6")} ${b("isready")} ${dim2(`v${VERSION}`)}`,
     dim2("Check if your website is ready for AI \u2014 LLM crawlability & AI-SEO audit."),
     "",
-    `${b2("USAGE")}`,
+    `${b("USAGE")}`,
     `  isreadyai <url> [options]`,
     "",
-    `${b2("OPTIONS")}`,
+    `${b("OPTIONS")}`,
     `  --json        Print the raw report JSON plus readiness summary (no decoration)`,
     `  --md          Print the report as human-readable Markdown`,
     `  --llm         Print an AI-agent fix plan (paste into Claude Code/Cursor)`,
@@ -5892,7 +5623,7 @@ function helpText() {
     `  --help, -h    Show this help`,
     `  --version, -v Show the version`,
     "",
-    `${b2("EXAMPLES")}`,
+    `${b("EXAMPLES")}`,
     `  ${dim2("$")} isreadyai example.com`,
     `  ${dim2("$")} isreadyai https://example.com --json | jq .readiness.overall`,
     `  ${dim2("$")} isreadyai example.com --quiet`,
